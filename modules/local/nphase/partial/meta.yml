@@ -1,0 +1,42 @@
+name: nphase_partial
+description: Run nphase partial on preprepared long-read alignments and short-read variant calls.
+keywords:
+  - nphase
+  - phasing
+  - long reads
+tools:
+  - nphase:
+      description: nPhase is a ploidy-agnostic haplotype phasing pipeline and algorithm.
+      homepage: https://github.com/OmarOakheart/nPhase
+      licence: ["GPL-3.0"]
+input:
+  - - meta:
+        type: map
+        description: Groovy Map containing sample and RVM information.
+    - meth_sam:
+        type: file
+        description: Methylation-matched SAM file with header.
+    - adjusted_sam:
+        type: file
+        description: Headerless methylation-matched SAM file for nphase partial.
+    - snps_vcf:
+        type: file
+        description: RVM-specific short-read SNP VCF.
+    - hetsnps_vcf:
+        type: file
+        description: RVM-specific short-read hetSNP VCF.
+  - fastq:
+      type: file
+      description: Long-read FASTQ.
+  - ref:
+      type: file
+      description: Reference FASTA used by nPhase.
+output:
+  nphase_dir:
+    - - meta:
+          type: map
+      - "${meta.id}":
+          type: directory
+          description: Per-RVM nPhase output directory.
+authors:
+  - "local"

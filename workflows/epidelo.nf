@@ -3,10 +3,22 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { FASTQC                 } from '../modules/nf-core/fastqc/main'
-include { MULTIQC                } from '../modules/nf-core/multiqc/main'
-include { paramsSummaryMap       } from 'plugin/nf-schema'
-include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
+include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_BAM_TO_SAM     } from './modules/nf-core/samtools/view/main'
+include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_REMOVE_HEADER  } from './modules/nf-core/samtools/view/main'
+include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_BAM_RVM } from './modules/nf-core/bedtools/intersect/main'
+include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_VCF_RVM } from './modules/nf-core/bedtools/intersect/main'
+
+include { MAX_READ_LENGTH_FROM_SAM } from '../modules/local/max_read_length_from_sam/main'
+include { IDENTIFY_VARIABLE        } from '../modules/local/identify_variable/main'
+include { SPLIT_RVMS               } from '../modules/local/split_rvms/main'
+include { PREPARE_SHORTREAD_VARIANTS } from '../modules/local/prepare_shortread_variants/main'
+include { MATCHMETHYLATION      } from './modules/local/matchmethylation'
+include { NPHASE_PARTIAL } from './modules/local/nphase/partial/main'
+include { CLUSTER_TAG              } from '../modules/local/cluster_tag/main'
+include { TSV2BED                  } from '../modules/local/tsv2bed/main'
+include { TAG_RVM_TABLES           } from '../modules/local/tag_rvm_tables/main'
+include { GATHER_TAGGED_TABLES     } from '../modules/local/gather_tagged_tables/main'
+
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_epidelo_pipeline'
 
@@ -19,19 +31,22 @@ include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_epid
 workflow EPIDELO {
 
     take:
-    ch_samplesheet // channel: samplesheet read in from --input
+    ch_samplesheet // channel: [ meta, bam, bam_index, fastq, ref_identify, reference, rvm_bed, variable_vcf, modified_bases_bed ]
+    outdir         // path/string: output directory
+
     main:
 
     ch_versions = channel.empty()
-    ch_multiqc_files = channel.empty()
+    
     //
-    // MODULE: Run FastQC
+    // Generate of use supplied Regions of Variable Methylation (RVM)
     //
-    FASTQC (
-        ch_samplesheet
-    )
-    ch_multiqc_files = ch_multiqc_files.mix(FASTQC.out.zip.collect{it[1]})
-    ch_versions = ch_versions.mix(FASTQC.out.versions.first())
+
+    
+    //
+    // Split the RVM BED into one one-line BED files per RVM
+    //
+
 
     //
     // Collate and save software versions
@@ -63,46 +78,7 @@ workflow EPIDELO {
         ).set { ch_collated_versions }
 
 
-    //
-    // MODULE: MultiQC
-    //
-    ch_multiqc_config        = channel.fromPath(
-        "$projectDir/assets/multiqc_config.yml", checkIfExists: true)
-    ch_multiqc_custom_config = params.multiqc_config ?
-        channel.fromPath(params.multiqc_config, checkIfExists: true) :
-        channel.empty()
-    ch_multiqc_logo          = params.multiqc_logo ?
-        channel.fromPath(params.multiqc_logo, checkIfExists: true) :
-        channel.empty()
-
-    summary_params      = paramsSummaryMap(
-        workflow, parameters_schema: "nextflow_schema.json")
-    ch_workflow_summary = channel.value(paramsSummaryMultiqc(summary_params))
-    ch_multiqc_files = ch_multiqc_files.mix(
-        ch_workflow_summary.collectFile(name: 'workflow_summary_mqc.yaml'))
-    ch_multiqc_custom_methods_description = params.multiqc_methods_description ?
-        file(params.multiqc_methods_description, checkIfExists: true) :
-        file("$projectDir/assets/methods_description_template.yml", checkIfExists: true)
-    ch_methods_description                = channel.value(
-        methodsDescriptionText(ch_multiqc_custom_methods_description))
-
-    ch_multiqc_files = ch_multiqc_files.mix(ch_collated_versions)
-    ch_multiqc_files = ch_multiqc_files.mix(
-        ch_methods_description.collectFile(
-            name: 'methods_description_mqc.yaml',
-            sort: true
-        )
-    )
-
-    MULTIQC (
-        ch_multiqc_files.collect(),
-        ch_multiqc_config.toList(),
-        ch_multiqc_custom_config.toList(),
-        ch_multiqc_logo.toList(),
-        [],
-        []
-    )
-
+    
     emit:multiqc_report = MULTIQC.out.report.toList() // channel: /path/to/multiqc_report.html
     versions       = ch_versions                 // channel: [ path(versions.yml) ]
 

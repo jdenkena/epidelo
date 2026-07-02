@@ -1,3 +1,2 @@
-sample,fastq_1,fastq_2
-SAMPLE_PAIRED_END,/path/to/fastq/files/AEG588A1_S1_L002_R1_001.fastq.gz,/path/to/fastq/files/AEG588A1_S1_L002_R2_001.fastq.gz
-SAMPLE_SINGLE_END,/path/to/fastq/files/AEG588A4_S4_L003_R1_001.fastq.gz,
+sample,bam,bam_index,ref_identity,reference,rvm_bed,variable_vcf,modified_bases_bed,sequencing_platform,basecaller,mod_caller,bam_mod_tags
+MCL,/users/rbeekman/jdenkena/scripts/epiDELO/nphase_rvm_nextflow_v2/assets/test.bam,/users/rbeekman/jdenkena/scripts/epiDELO/nphase_rvm_nextflow_v2/assets/test.fastq,/db/gencode/human/release_46/GRCh38.primary_assembly.genome.fa.gz,/users/rbeekman/jdenkena/scripts/epiDELO/nphase_rvm_nextflow_v2/assets/regions_variableTest.bed,/users/rbeekman/jdenkena/scripts/epiDELO/nphase_rvm_nextflow_v2/assets/shortreads_variableTest.vcf,/data/groups/mcl/nanopore/megalodon_mcl/modified_bases.5mC.bed,ONT,megalodon,megalodon,MM_ML

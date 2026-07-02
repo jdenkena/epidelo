@@ -18,18 +18,6 @@
 include { EPIDELO  } from './workflows/epidelo'
 include { PIPELINE_INITIALISATION } from './subworkflows/local/utils_nfcore_epidelo_pipeline'
 include { PIPELINE_COMPLETION     } from './subworkflows/local/utils_nfcore_epidelo_pipeline'
-include { getGenomeAttribute      } from './subworkflows/local/utils_nfcore_epidelo_pipeline'
-
-/*
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    GENOME PARAMETER VALUES
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*/
-
-// TODO nf-core: Remove this line if you don't need a FASTA file
-//   This is an example of how to use getGenomeAttribute() to fetch parameters
-//   from igenomes.config using `--genome`
-params.fasta = getGenomeAttribute('fasta')
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -54,7 +42,9 @@ workflow NFCORE_EPIDELO {
         samplesheet
     )
     emit:
-    multiqc_report = EPIDELO.out.multiqc_report // channel: /path/to/multiqc_report.html
+    variants = EPIDELO.out.variants
+    phased   = EPIDELO.out.phased
+    versions = EPIDELO.out.versions
 }
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -95,8 +85,7 @@ workflow {
         params.plaintext_email,
         params.outdir,
         params.monochrome_logs,
-        params.hook_url,
-        NFCORE_EPIDELO.out.multiqc_report
+        params.hook_url
     )
 }
 

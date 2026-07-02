@@ -104,22 +104,69 @@ workflow PIPELINE_INITIALISATION {
     channel
         .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
         .map {
-            meta, fastq_1, fastq_2 ->
-                if (!fastq_2) {
-                    return [ meta.id, meta + [ single_end:true ], [ fastq_1 ] ]
-                } else {
-                    return [ meta.id, meta + [ single_end:false ], [ fastq_1, fastq_2 ] ]
-                }
-        }
-        .groupTuple()
-        .map { samplesheet ->
-            validateInputSamplesheet(samplesheet)
-        }
-        .map {
-            meta, fastqs ->
-                return [ meta, fastqs.flatten() ]
-        }
-        .set { ch_samplesheet }
+            meta,
+            bam,
+            bam_index,
+            fastq,
+            ref_identify,
+            reference,
+            rvm_bed,
+            variable_vcf,
+            modified_bases_bed,
+            sequencing_platform,
+            basecaller,
+            mod_caller,
+            bam_mod_tags ->
+
+            def has_rvm_bed      = samplesheetValuePresent(rvm_bed)
+            def has_variable_vcf = samplesheetValuePresent(variable_vcf)
+
+            if (has_rvm_bed != has_variable_vcf) {
+                error(
+                    "Samplesheet error for '${meta.id}': " +
+                    "'rvm_bed' and 'variable_vcf' must either both be provided or both be empty."
+                )
+            }
+
+            def precomputed_rvms = has_rvm_bed && has_variable_vcf
+            def calculate_rvms   = !precomputed_rvms
+
+            if (calculate_rvms && !samplesheetValuePresent(ref_identify)) {
+                error(
+                    "Samplesheet error for '${meta.id}': " +
+                    "'ref_identify' is required when 'rvm_bed' and 'variable_vcf' are not provided."
+                )
+            }
+
+            meta = meta + [
+                single_end          : true,
+                long_read           : true,
+                sequencing_platform : samplesheetValuePresent(sequencing_platform) ? sequencing_platform.toString() : 'ONT',
+                basecaller          : samplesheetValuePresent(basecaller)          ? basecaller.toString()          : null,
+                mod_caller          : samplesheetValuePresent(mod_caller)          ? mod_caller.toString()          : null,
+                bam_mod_tags        : samplesheetValuePresent(bam_mod_tags)        ? bam_mod_tags.toString()        : null,
+                calculate_rvms      : calculate_rvms,
+                precomputed_rvms    : precomputed_rvms
+            ]
+
+            return [
+                meta.id,
+                meta,
+                bam,
+                optionalSamplesheetValue(bam_index),
+                optionalSamplesheetValue(fastq),
+                optionalSamplesheetValue(ref_identify),
+                reference,
+                optionalSamplesheetValue(rvm_bed),
+                optionalSamplesheetValue(variable_vcf),
+                optionalSamplesheetValue(modified_bases_bed)
+            ]
+    }
+    .groupTuple()
+    .map { samplesheet ->
+        validateInputSamplesheet(samplesheet)
+    }
+    .set { ch_samplesheet }
 
     emit:
     samplesheet = ch_samplesheet
@@ -141,7 +188,6 @@ workflow PIPELINE_COMPLETION {
     outdir          //    path: Path to output directory where results will be published
     monochrome_logs // boolean: Disable ANSI colour codes in log output
     hook_url        //  string: hook URL for notifications
-    multiqc_report  //  string: Path to MultiQC report
 
     main:
     summary_params = paramsSummaryMap(workflow, parameters_schema: "nextflow_schema.json")
@@ -190,16 +236,91 @@ def validateInputParameters() {
 // Validate channels from input samplesheet
 //
 def validateInputSamplesheet(input) {
-    def (metas, fastqs) = input[1..2]
+    def (
+        id,
+        metas,
+        bams,
+        bam_indexes,
+        fastqs,
+        ref_identifies,
+        references,
+        rvm_beds,
+        variable_vcfs,
+        modified_bases_beds
+    ) = input
 
-    // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
-    def endedness_ok = metas.collect{ meta -> meta.single_end }.unique().size == 1
-    if (!endedness_ok) {
-        error("Please check input samplesheet -> Multiple runs of a sample must be of the same datatype i.e. single-end or paired-end: ${metas[0].id}")
+    if (metas.size() > 1) {
+        error(
+            "Please check input samplesheet -> sample '${id}' occurs more than once. " +
+            "This pipeline currently expects one Nanopore BAM per sample. " +
+            "Merge multiple Nanopore runs before supplying the samplesheet, or add explicit BAM merge steps."
+        )
     }
 
-    return [ metas[0], fastqs ]
+    def meta               = metas[0]
+    def bam                = bams[0]
+    def bam_index          = bam_indexes[0]
+    def fastq              = fastqs[0]
+    def ref_identify       = ref_identifies[0]
+    def reference         = references[0]
+    def rvm_bed            = rvm_beds[0]
+    def variable_vcf       = variable_vcfs[0]
+    def modified_bases_bed = modified_bases_beds[0]
+
+    if (!samplesheetValuePresent(bam)) {
+        error("Please check input samplesheet -> missing 'bam' for sample '${id}'.")
+    }
+
+    if (!samplesheetValuePresent(reference)) {
+        error("Please check input samplesheet -> missing 'reference' for sample '${id}'.")
+    }
+
+    def has_rvm_bed      = samplesheetValuePresent(rvm_bed)
+    def has_variable_vcf = samplesheetValuePresent(variable_vcf)
+
+    if (has_rvm_bed != has_variable_vcf) {
+        error(
+            "Please check input samplesheet -> sample '${id}' has only one of " +
+            "'rvm_bed' and 'variable_vcf'. Provide both to use precomputed RVMs, " +
+            "or leave both empty to calculate them in the workflow."
+        )
+    }
+
+    if (meta.calculate_rvms && !samplesheetValuePresent(ref_identify)) {
+        error(
+            "Please check input samplesheet -> sample '${id}' is missing 'ref_identify'. " +
+            "This is required when RVMs and variable positions are calculated by the pipeline."
+        )
+    }
+
+    if (meta.precomputed_rvms && (!has_rvm_bed || !has_variable_vcf)) {
+        error(
+            "Please check input samplesheet -> sample '${id}' is marked as using precomputed RVMs, " +
+            "but 'rvm_bed' and/or 'variable_vcf' is missing."
+        )
+    }
+
+    return [
+        meta,
+        bam,
+        optionalSamplesheetValue(bam_index),
+        optionalSamplesheetValue(fastq),
+        optionalSamplesheetValue(ref_identify),
+        reference,
+        optionalSamplesheetValue(rvm_bed),
+        optionalSamplesheetValue(variable_vcf),
+        optionalSamplesheetValue(modified_bases_bed)
+    ]
 }
+
+def samplesheetValuePresent(value) {
+    return value != null && value != [] && value.toString().trim().length() > 0
+}
+
+def optionalSamplesheetValue(value) {
+    return samplesheetValuePresent(value) ? value : []
+}
+
 //
 // Get attribute from genome config file e.g. fasta
 //

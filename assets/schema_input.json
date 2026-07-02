@@ -1,33 +1,318 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/nf-core/epidelo/master/assets/schema_input.json",
-    "title": "nf-core/epidelo pipeline - params.input schema",
-    "description": "Schema for the file provided with params.input",
+    "$id": "https://github.com/local/nphase-rvm/assets/schema_input.json",
+    "title": "epiDELO pipeline samplesheet schema",
+    "description": "Schema for params.input. One row describes one Nanopore sample to be processed by the epiDELO workflow.",
     "type": "array",
+    "minItems": 1,
     "items": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
             "sample": {
                 "type": "string",
-                "pattern": "^\\S+$",
-                "errorMessage": "Sample name must be provided and cannot contain spaces",
-                "meta": ["id"]
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+                "meta": [
+                    "id"
+                ],
+                "description": "Unique sample identifier. Used to create nPhase sample names and output prefixes.",
+                "errorMessage": "Sample name must start with an alphanumeric character and contain only letters, numbers, underscores, dots or hyphens."
             },
-            "fastq_1": {
+            "bam": {
                 "type": "string",
                 "format": "file-path",
                 "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 1 must be provided, cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "pattern": "^\\S+\\.bam$",
+                "errorMessage": "Nanopore aligned read file must be a non-empty .bam path without spaces.",
+                "description": "Sorted Nanopore BAM used for extracting reads overlapping Regions of Variable Methylation. BAMs are expected to retain modification tags when methylation is matched."
             },
-            "fastq_2": {
+            "bam_index": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "format": "file-path",
+                        "exists": true,
+                        "pattern": "^\\S+(\\.bam\\.bai|\\.bai|\\.csi)$",
+                        "errorMessage": "BAM index must be empty or a .bai/.bam.bai/.csi path without spaces."
+                    }
+                ],
+                "description": "Optional BAM index. The current bedtools-intersect branch does not require it, but retaining it in the sheet is useful for QC or future indexed subsetting."
+            },
+            "fastq": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "format": "file-path",
+                        "exists": true,
+                        "pattern": "^\\S+\\.(fastq|fq)(\\.gz)?$",
+                        "errorMessage": "Nanopore reads must be provided as .fastq, .fq, .fastq.gz or .fq.gz without spaces."
+                    }
+                ],
+                "description": "Nanopore read FASTQ passed to nphase partial as longReads."
+            },
+            "ref_identify": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "format": "file-path",
+                        "exists": true,
+                        "pattern": "^\\S+\\.(fa|fasta|fna)(\\.gz)?$",
+                        "errorMessage": "Reference for identifyVariable must be empty or a .fa/.fasta/.fna path without spaces."
+                    }
+                ],
+                "description": "Reference FASTA used by identifyVariable.R. Required when rvm_bed and variable_vcf are not supplied."
+            },
+            "reference": {
                 "type": "string",
                 "format": "file-path",
                 "exists": true,
-                "pattern": "^([\\S\\s]*\\/)?[^\\s\\/]+\\.f(ast)?q\\.gz$",
-                "errorMessage": "FastQ file for reads 2 cannot contain spaces and must have extension '.fq.gz' or '.fastq.gz'"
+                "pattern": "^\\S+\\.(fa|fasta|fna)(\\.gz)?$",
+                "errorMessage": "nPhase reference must be a .fa/.fasta/.fna path without spaces.",
+                "description": "Methylation-aware reference FASTA passed to nphase partial."
+            },
+            "rvm_bed": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "format": "file-path",
+                        "exists": true,
+                        "pattern": "^\\S+\\.bed(\\.gz)?$",
+                        "errorMessage": "RVM BED must be empty or a .bed/.bed.gz path without spaces."
+                    }
+                ],
+                "description": "Optional all-chromosome RVM BED. If supplied, variable_vcf must also be supplied and identifyVariable.R is skipped."
+            },
+            "variable_vcf": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "format": "file-path",
+                        "exists": true,
+                        "pattern": "^\\S+\\.vcf(\\.gz)?$",
+                        "errorMessage": "Variable-position VCF must be empty or a .vcf/.vcf.gz path without spaces."
+                    }
+                ],
+                "description": "Optional all-chromosome VCF of variable positions. If supplied, rvm_bed must also be supplied."
+            },
+            "modified_bases_bed": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "format": "file-path",
+                        "exists": true,
+                        "pattern": "^\\S+\\.bed(\\.gz)?$",
+                        "errorMessage": "Modified-base BED must be empty or a .bed/.bed.gz path without spaces."
+                    }
+                ],
+                "description": "Optional Nanopore modified-base BED, for example modified_bases.5mC.bed. Included because the original preparation script defined this file, even though the current converted workflow does not consume it unless your identifyVariable.R uses it."
+            },
+            "sequencing_platform": {
+                "type": "string",
+                "enum": [
+                    "ONT"
+                ],
+                "description": "Sequencing platform. This pipeline schema is intentionally restricted to Oxford Nanopore Technologies data.",
+                "errorMessage": "sequencing_platform must be ONT."
+            },
+            "basecaller": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "enum": [
+                            "dorado",
+                            "guppy",
+                            "megalodon",
+                            "other",
+                            "unknown"
+                        ],
+                        "errorMessage": "basecaller must be one of: dorado, guppy, megalodon, other, unknown, or empty."
+                    }
+                ],
+                "description": "Optional basecalling or modification-calling ecosystem used to create the Nanopore reads/BAM."
+            },
+            "mod_caller": {
+                "anyOf": [
+                    {
+                        "type": "null"
+                    },
+                    {
+                        "type": "string",
+                        "maxLength": 0
+                    },
+                    {
+                        "type": "string",
+                        "enum": [
+                            "dorado",
+                            "megalodon",
+                            "nanopolish",
+                            "other",
+                            "unknown"
+                        ],
+                        "errorMessage": "mod_caller must be one of: dorado, megalodon, nanopolish, other, unknown, or empty."
+                    }
+                ],
+                "description": "Optional methylation/modification caller used for the BAM or modified-base BED."
+            },
+            "bam_mod_tags": {
+                "type": "string",
+                "enum": [
+                    "MM_ML",
+                    "none",
+                    "unknown"
+                ],
+                "description": "Whether the Nanopore BAM contains SAM modified-base MM/ML tags. matchMethylation_mods.py is expected to need MM/ML-tagged alignments.",
+                "errorMessage": "bam_mod_tags must be one of: MM_ML, none, unknown."
             }
         },
-        "required": ["sample", "fastq_1"]
+        "required": [
+            "sample",
+            "bam",
+            "reference",
+            "sequencing_platform",
+            "bam_mod_tags"
+        ],
+        "allOf": [
+            {
+                "if": {
+                    "properties": {
+                        "rvm_bed": {
+                            "type": "string",
+                            "pattern": "^\\S"
+                        }
+                    },
+                    "required": [
+                        "rvm_bed"
+                    ]
+                },
+                "then": {
+                    "properties": {
+                        "variable_vcf": {
+                            "type": "string",
+                            "pattern": "^\\S"
+                        }
+                    },
+                    "required": [
+                        "variable_vcf"
+                    ],
+                    "errorMessage": "variable_vcf must be provided when rvm_bed is provided."
+                }
+            },
+            {
+                "if": {
+                    "properties": {
+                        "variable_vcf": {
+                            "type": "string",
+                            "pattern": "^\\S"
+                        }
+                    },
+                    "required": [
+                        "variable_vcf"
+                    ]
+                },
+                "then": {
+                    "properties": {
+                        "rvm_bed": {
+                            "type": "string",
+                            "pattern": "^\\S"
+                        }
+                    },
+                    "required": [
+                        "rvm_bed"
+                    ],
+                    "errorMessage": "rvm_bed must be provided when variable_vcf is provided."
+                }
+            },
+            {
+                "if": {
+                    "not": {
+                        "allOf": [
+                            {
+                                "properties": {
+                                    "rvm_bed": {
+                                        "type": "string",
+                                        "pattern": "^\\S"
+                                    }
+                                },
+                                "required": [
+                                    "rvm_bed"
+                                ]
+                            },
+                            {
+                                "properties": {
+                                    "variable_vcf": {
+                                        "type": "string",
+                                        "pattern": "^\\S"
+                                    }
+                                },
+                                "required": [
+                                    "variable_vcf"
+                                ]
+                            }
+                        ]
+                    }
+                },
+                "then": {
+                    "properties": {
+                        "ref_identify": {
+                            "type": "string",
+                            "pattern": "^\\S"
+                        }
+                    },
+                    "required": [
+                        "ref_identify"
+                    ],
+                    "errorMessage": "ref_identify must be provided when RVMs and variable positions are calculated by the pipeline."
+                }
+            }
+        ]
     }
 }

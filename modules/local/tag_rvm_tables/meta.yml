@@ -1,0 +1,26 @@
+name: tag_rvm_tables
+description: Prefix per-RVM nPhase TSV outputs with RVM metadata columns before gathering.
+keywords:
+  - nphase
+  - RVM
+  - table
+input:
+  - variants:
+      type: file
+      description: Per-RVM nPhase variants.tsv file.
+  - phased:
+      type: file
+      description: Per-RVM nPhase phasedDataSimple.tsv file.
+output:
+  - variants:
+      type: file
+      description: RVM-tagged variants table.
+      pattern: "*.variants.tagged.tsv"
+  - phased:
+      type: file
+      description: RVM-tagged phasedDataSimple table.
+      pattern: "*.phasedDataSimple.tagged.tsv"
+tools:
+  - awk:
+      description: POSIX text processing utility.
+      licence: [GPL-3.0-or-later]

@@ -1,0 +1,26 @@
+name: gather_tagged_tables
+description: Gather all per-RVM tagged tables into sample-level nPhase summary TSVs.
+keywords:
+  - nphase
+  - RVM
+  - gather
+input:
+  - variant_tables:
+      type: file
+      description: List of RVM-tagged variants tables.
+  - phased_tables:
+      type: file
+      description: List of RVM-tagged phasedDataSimple tables.
+output:
+  - variants:
+      type: file
+      description: Sample-level variants table with RVM metadata columns.
+      pattern: "*.all_rvms.variants.tsv"
+  - phased:
+      type: file
+      description: Sample-level phasedDataSimple table with RVM metadata columns.
+      pattern: "*.all_rvms.phasedDataSimple.tsv"
+tools:
+  - python:
+      description: Python programming language.
+      licence: [PSF-2.0]

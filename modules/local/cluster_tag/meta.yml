@@ -1,0 +1,25 @@
+name: cluster_tag
+description: Run the custom clusterTag.py script on nPhase per-RVM outputs.
+keywords:
+  - nphase
+  - clustering
+  - phasing
+  - python
+input:
+  - nphase_dir:
+      type: directory
+      description: Per-RVM nPhase output directory.
+  - methylation_sam:
+      type: file
+      description: Methylation-matched SAM file used by clusterTag.py.
+  - script:
+      type: file
+      description: Custom clusterTag.py script.
+output:
+  - clustered_dir:
+      type: directory
+      description: nPhase output directory after clusterTag.py has run.
+tools:
+  - python:
+      description: Python programming language.
+      licence: [PSF-2.0]

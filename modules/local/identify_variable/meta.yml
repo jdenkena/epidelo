@@ -1,0 +1,29 @@
+name: identify_variable
+description: Run the custom identifyVariable.R script to call regions of variable methylation and variable positions.
+keywords:
+  - methylation
+  - RVM
+  - nanopore
+  - R
+input:
+  - bam:
+      type: file
+      description: Nanopore BAM used by identifyVariable.R.
+  - maxdist:
+      type: file
+      description: Maximum read length per chromosome/reference sequence.
+  - ref:
+      type: file
+      description: Reference FASTA for variable methylation detection.
+  - script:
+      type: file
+      description: Custom identifyVariable.R script.
+output:
+  - rvm_files:
+      type: file
+      description: All-chromosome RVM BED and variable-position VCF.
+      pattern: "regions_variable*.bed, shortreads_variable*.vcf"
+tools:
+  - r:
+      description: R statistical computing environment.
+      licence: [GPL-2.0-or-later]

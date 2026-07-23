@@ -2,7 +2,7 @@
 #============#
 
 input: "assets/samplesheet.csv"
-outdir: "/no_backup/rbeekman/jdenkena/results/epiDELO/nPhase_rvm"
+outdir: "results"
 
 # Parameters that are still pipeline-wide rather than sample-specific
 lower_quantile: 0.25

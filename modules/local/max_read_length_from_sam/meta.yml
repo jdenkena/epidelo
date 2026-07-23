@@ -1,0 +1,20 @@
+name: max_read_length_from_sam
+description: Calculate the maximum aligned read length per reference sequence from a SAM stream.
+keywords:
+  - sam
+  - nanopore
+  - read length
+  - methylation
+input:
+  - sam:
+      type: file
+      description: SAM file produced from the Nanopore BAM.
+output:
+  - maxdist:
+      type: file
+      description: Two-column TSV with reference sequence and maximum read length.
+      pattern: "maxDist_*.tsv"
+tools:
+  - awk:
+      description: POSIX text processing utility.
+      licence: [GPL-3.0-or-later]

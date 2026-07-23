@@ -1,0 +1,25 @@
+name: tsv2bed
+description: Run the custom tsv2bed.R script on the nPhase variants and phasedDataSimple TSV files.
+keywords:
+  - nphase
+  - bed
+  - R
+input:
+  - nphase_dir:
+      type: directory
+      description: Per-RVM nPhase output directory after cluster tagging.
+  - script:
+      type: file
+      description: Custom tsv2bed.R script.
+output:
+  - converted_dir:
+      type: directory
+      description: nPhase directory after BED conversion.
+  - tables:
+      type: file
+      description: Original variants.tsv and phasedDataSimple.tsv files for tagging/gathering.
+      pattern: "*/Phased/*.tsv"
+tools:
+  - r:
+      description: R statistical computing environment.
+      licence: [GPL-2.0-or-later]

@@ -1,0 +1,26 @@
+name: split_rvms
+description: Split an all-chromosome RVM BED into one BED file per RVM.
+keywords:
+  - bed
+  - RVM
+  - scatter
+input:
+  - rvm_bed:
+      type: file
+      description: BED file where each row defines one RVM.
+  - variable_vcf:
+      type: file
+      description: All-chromosome variable-position VCF, carried with the tuple for provenance.
+output:
+  - rvm_beds:
+      type: file
+      description: One one-line BED file per RVM.
+      pattern: "rvms/*.bed"
+  - manifest:
+      type: file
+      description: Manifest mapping generated RVM IDs to genomic intervals.
+      pattern: "rvm_manifest.tsv"
+tools:
+  - awk:
+      description: POSIX text processing utility.
+      licence: [GPL-3.0-or-later]

@@ -1,6 +1,6 @@
 process NPHASE_PARTIAL {
     tag "${meta.id}"
-    label 'process_medium'
+    label 'process_single'
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
@@ -8,11 +8,7 @@ process NPHASE_PARTIAL {
         'community.wave.seqera.io/library/pip_nphase:9c24e551634eb4b7' }"
 
     input:
-    tuple val(meta), path(adjusted_sam), path(snps_vcf), path(hetsnps_vcf)
-    path fastq
-    path ref
-    val min_ovl
-    val max_id
+    tuple val(meta), path(adjusted_sam), path(snps_vcf), path(hetsnps_vcf), path(fastq), path(ref), val(min_ovl), val(max_id)
 
     output:
     tuple val(meta), path("${meta.id}"), emit: nphase_dir

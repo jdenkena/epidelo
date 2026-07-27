@@ -108,7 +108,7 @@ workflow EPIDELO {
             bam_index,
             fastq,
             ref_identify,
-            ref_nphase,
+            reference,
             rvm_bed,
             variable_vcf,
             modified_bases_bed ->

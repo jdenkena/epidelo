@@ -2,6 +2,10 @@ process GATHER_TAGGED_TABLES {
     tag "${meta.id}"
     label 'process_single'
 
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'quay.io/aptible/alpine:3.3':
+        'quay.io/aptible/alpine:3.3' }"
+
     input:
     tuple val(meta), path(variant_bed), path(phased_bed)
 

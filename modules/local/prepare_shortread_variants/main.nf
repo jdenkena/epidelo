@@ -2,6 +2,10 @@ process PREPARE_SHORTREAD_VARIANTS {
     tag "${meta.id}"
     label 'process_single'
 
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'quay.io/aptible/alpine:3.3':
+        'quay.io/aptible/alpine:3.3' }"
+
     input:
     tuple val(meta), path(shortreads_vcf), val(drop_empty_rvm_vcf)
 

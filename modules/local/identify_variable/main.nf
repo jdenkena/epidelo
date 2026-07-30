@@ -3,10 +3,10 @@ process IDENTIFY_VARIABLE {
     label 'process_medium'
 
     input:
-    tuple val(meta), path(bam), path(maxdist), path(ref), val(lower_quantile), val(upper_quantile), val(min_reads)
+    tuple val(meta), path(bed), path(maxdist), path(ref), val(lower_quantile), val(upper_quantile), val(min_reads)
 
     output:
-    tuple val(meta), path('regions_variable.bed'), path('shortreads_variable.vcf'), emit: rvm_files
+    tuple val(meta), path('regions_variable*.bed'), path('shortreads_variable*.vcf'), emit: rvm_files
     tuple val("${task.process}"), val('r'), eval('Rscript --version 2>&1 | sed "s/R scripting front-end version //"'), topic: versions, emit: versions
 
     when:
@@ -17,14 +17,14 @@ process IDENTIFY_VARIABLE {
     def prefix = task.ext.prefix ?: "variable${meta.id}"
     """
     Rscript --vanilla ${moduleDir}/scripts/identifyVariable.R \
-        ${bam} \
-        . \
-        ${maxdist} \
-        ${lower_quantile} \
-        ${upper_quantile} \
-        ${min_reads} \
-        ${ref} \
-        ${prefix} \
+        -i ${bed} \
+        -o . \
+        --max-dist-file=${maxdist} \
+        --min-meth=${lower_quantile} \
+        --max-meth=${upper_quantile} \
+        --min-cov=${min_reads} \
+        -r ${ref} \
+        -n ${prefix} \
         ${args}
     """
 

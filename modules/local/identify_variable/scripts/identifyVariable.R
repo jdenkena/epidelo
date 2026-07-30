@@ -4,18 +4,22 @@ suppressPackageStartupMessages(library("optparse"))
 
 option_list <- list(
     make_option(c("-i", "--input"), type = "character",
-                help = "Modified-bases input file [required]"),
+                help = "Modified-bases input file [required], should be a 0-based bedMethyl format"),
     make_option(c("-o", "--outdir"), type = "character",
                 help = "Output directory [required]"),
     make_option("--max-dist-file", type = "character",
+                dest = "max_dist_file",
                 help = "File containing maximum distance per chromosome [required]"),
     make_option("--min-meth", type = "double",
+                dest = "min_meth",
                 default = 0.25, 
                 help = "Minimum methylation ratio [default: 0.75]"),
     make_option("--max-meth", type = "double",
+                dest = "max_meth",
                 default = 0.75,
                 help = "Maximum methylation ratio [default: 0.75]"),
     make_option("--min-cov", type = "double",
+                dest = "min_cov",
                 default = 10,
                 help = "Minimum coverage [default: 10]"),
     make_option(c("-r", "--reference"), type = "character", default = NULL,
@@ -24,27 +28,30 @@ option_list <- list(
                     "Required only when --exclude-context is supplied"
                 )),
     make_option(c("-n", "--out-name"), type = "character",
+                dest = "out_name",
                 help = "Name used in output filenames [required]"),
     make_option("--mix", type = "character", default = NULL,
                 help = paste(
-                    "Optional comma-separated modified-bases files to add",
+                    "Optional tab-separated bedMethyl files to add",
                     "to the in silico mixture"
                 )),
     make_option("--exclude", type = "character", default = NULL,
                 help = paste(
-                    "Optional comma-separated BED file(s) containing genomic",
+                    "Optional tab-separated BED file(s) containing genomic",
                     "positions or regions to exclude"
                 )),
-    make_option(c("--exclude-context", "--excludeContext"),
+    make_option(c("--exclude-context"),
                 type = "character", default = NULL,
+                dest = "exclude_context",
                 help = paste(
                     "Optional comma-separated cytosine context(s) to exclude.",
                     "Requires --reference"
                 )),
     make_option("--roi", type = "character", default = NULL,
                 help = "Optional BED file containing regions of interest"),
-    make_option(c("--standard-chromosomes", "--standardChromosomes"),
+    make_option(c("--standard-chromosomes"),
                 type = "logical", default = TRUE,
+                dest = "standard_chromosomes",
                 help = paste(
                     "Restrict all inputs and outputs to chromosomes 1-22, X and Y",
                     "[default: %default]"
@@ -156,6 +163,7 @@ normalize_granges <- function(gr, use_chr_prefix) {
 }
 
 message("Searching for variable positions in ", modified_bases_file, " ...")
+# Load input bedmethyl file from modkit or megalodon, should be 0-based
 nano_dt <- fread(modified_bases_file, stringsAsFactors = FALSE)
 if (ncol(nano_dt) < 11L) {
     stop("The modified-bases input must contain at least 11 columns", call. = FALSE)
@@ -177,10 +185,14 @@ if (nrow(nano_dt) == 0L) {
 }
 
 maxPos <- nano_dt[, .(maxPos = max(V3, na.rm = TRUE)), by = V1]
+strand <- nano_dt$V6
+if(any("." %in% strand)){
+    strand[which(strand == ".")] <- "*"
+}
 nano <- GRanges(
     seqnames = nano_dt$V1,
-    ranges = IRanges(start = nano_dt$V3, end = nano_dt$V3),
-    strand = nano_dt$V6,
+    ranges = IRanges(start = nano_dt$V2, end = nano_dt$V2), # 0-based
+    strand = strand,
     coverage = nano_dt$V5,
     ratio = nano_dt$V11 / 100
 )
@@ -197,10 +209,14 @@ if (!is.null(mix)) {
         if (standardChromosomes) {
             nanoM_dt <- nanoM_dt[filter_standard(V1, inputUsesChr)]
         }
+        strand <- nanoM_dt$V6
+        if(any("." %in% strand)){
+            strand[which(strand == ".")] <- "*"
+        }
         nanoM <- GRanges(
             seqnames = nanoM_dt$V1,
-            ranges = IRanges(start = nanoM_dt$V3, end = nanoM_dt$V3),
-            strand = nanoM_dt$V6,
+            ranges = IRanges(start = nanoM_dt$V2, end = nanoM_dt$V2), # 0-based
+            strand = strand,
             coverage = nanoM_dt$V5,
             ratio = nanoM_dt$V11 / 100
         )
@@ -225,7 +241,7 @@ if (!is.null(exclude)) {
         if (standardChromosomes) {
             bed <- bed[filter_standard(seqnames, inputUsesChr)]
         }
-        bed[, start := as.integer(start) + 1L]
+        bed[, start := as.integer(start)]
         bed[, end := as.integer(end)]
         if (anyNA(bed$start) || anyNA(bed$end) ||
             any(bed$start < 1L) || any(bed$end < bed$start)) {
@@ -258,7 +274,10 @@ if (!is.null(excludeContext)) {
 
     for (context in excludeContext) {
         message("   ... excluding cytosines in context ", context)
-        context_ranges <- extractCytosinesFromFASTA(refGenome, context = context)
+        parts <- strsplit(context, ":", fixed = TRUE)[[1]]
+        context <- parts[1]
+        position = as.integer(parts[2])
+        context_ranges <- extractCytosinesFromFASTA(refGenome, context = context, anchor.C = position)
         context_ranges <- normalize_granges(context_ranges, inputUsesChr)
         start(context_ranges)[strand(context_ranges) == "-"] <-
             start(context_ranges)[strand(context_ranges) == "-"] - 1L
@@ -268,6 +287,8 @@ if (!is.null(excludeContext)) {
         context_ranges <- unique(context_ranges)
         cg <- subsetByOverlaps(cg, context_ranges, invert = TRUE)
     }
+    # make 0-based as nano is 0-based
+    start(cg) <- start(cg) - 1L
     nano <- subsetByOverlaps(nano, cg)
 }
 
@@ -293,6 +314,7 @@ if (file.exists(maxDistFile)) {
 
 ROIC <- NULL
 if (!is.null(ROI)) {
+    # load 0-based bed file
     roi_dt <- fread(ROI, header = FALSE, select = 1:3,
                     col.names = c("seqnames", "start", "end"))
     roi_dt[, seqnames := normalize_chromosomes(seqnames, inputUsesChr)]
@@ -301,7 +323,7 @@ if (!is.null(ROI)) {
     }
     ROIC <- GRanges(
         seqnames = roi_dt$seqnames,
-        ranges = IRanges(start = as.integer(roi_dt$start) + 1L,
+        ranges = IRanges(start = as.integer(roi_dt$start),
                          end = as.integer(roi_dt$end))
     )
 }
@@ -333,7 +355,13 @@ for (chrom in unique(as.character(seqnames(nano)))) {
     }
 
     if (is.null(ROIC)) {
-        bins <- methimpute:::binPositions(variable, 1000)
+        # make regions by binning and collapsing
+        bins <- tileGenome(
+                    seqlengths = seqlengths(variable),
+                    tilewidth = 1000,
+                    cut.last.tile.in.chrom = TRUE
+        )
+        bins$total <- countOverlaps(bins, variable)
         nonzero <- bins$total[bins$total > 0]
         if (length(nonzero) == 0L) {
             message("   ... no occupied bins; skipping")
@@ -344,6 +372,7 @@ for (chrom in unique(as.character(seqnames(nano)))) {
         maxBins <- bins[-seq_len(length(bins))]
         for (i in 0:999) {
             binShift <- GenomicRanges::shift(bins, i)
+            binShift <- trim(binShift)
             binShift$total <- countOverlaps(binShift, variable)
             nDiff <- max(binShift$total)
             if (nDiff > cutoff) {
@@ -360,9 +389,8 @@ for (chrom in unique(as.character(seqnames(nano)))) {
         next
     }
 
-    maxBins$distance <- c(
-        start(maxBins)[-1] - end(maxBins)[-length(maxBins)], Inf
-    )
+    # calculate distances between bins and collapsed those that might be brigded by long reads
+    maxBins$distance <- c(start(maxBins)[-1] - end(maxBins)[-length(maxBins)], Inf)
     maxBins$distance[maxBins$distance < 0] <- Inf
     if (any(maxBins$distance < maxDist)) {
         idx <- which(maxBins$distance < maxDist)
@@ -371,29 +399,29 @@ for (chrom in unique(as.character(seqnames(nano)))) {
     }
     maxBins$total <- countOverlaps(maxBins, variable)
 
-    bed_list[[chrom]] <- data.frame(
-        chrom = rep(chrom, length(maxBins)),
-        chromStart = start(maxBins),
-        chromEnd = end(maxBins)
-    )
-
     ind <- findOverlaps(variable, maxBins)
     variable <- variable[unique(queryHits(ind))]
     if (length(variable) == 0L) {
         next
     }
 
-    minus <- strand(variable) == "-"
+    bed_list[[chrom]] <- data.frame(
+        chrom = rep(chrom, length(maxBins)),
+        chromStart = start(maxBins),
+        chromEnd = end(maxBins)
+    )
+
+    # adjust coordinates of Cs on the minus strand
+    minus <- which(strand(variable) == "-")
     start(variable)[minus] <- start(variable)[minus] - 1L
     end(variable)[minus] <- end(variable)[minus] - 1L
-    variable <- variable[!duplicated(paste0(seqnames(variable), ":", start(variable)))]
     strand(variable) <- "*"
-    variable <- sort(variable)
+    variable <- sort(unique(variable))
 
     AC <- round(variable$ratio * variable$coverage)
     vcf <- data.frame(
         CHROM = rep(chrom, length(variable)),
-        POS = start(variable),
+        POS = start(variable) + 1, # make 1-based
         ID = rep(".", length(variable)),
         REF = rep("C", length(variable)),
         ALT = rep("T", length(variable)),
@@ -446,4 +474,3 @@ if (length(vcf_list) > 0L) {
 message("BED output: ", bed_output)
 message("VCF output: ", vcf_output)
 message("... finished identifying variable CpGs!")
-

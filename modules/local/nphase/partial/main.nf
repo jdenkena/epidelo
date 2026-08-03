@@ -4,8 +4,8 @@ process NPHASE_PARTIAL {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/c1/c1f014722ee1fbd1e4acf4ef2cfedf35cfd9c4661978e9f6f4583ece6bc4e7a4/data':
-        'community.wave.seqera.io/library/pip_nphase:9c24e551634eb4b7' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/01/01423e6fa814109845161edd870f35b3a0ac66caa9525ed1d46e4e3c763c25a4/data':
+        'community.wave.seqera.io/library/bwa_gatk4_ngmlr_samtools_pruned:08bb91f0c94e59a6' }"
 
     input:
     tuple val(meta), path(adjusted_sam), path(snps_vcf), path(hetsnps_vcf), path(fastq), path(ref), val(min_ovl), val(max_id)

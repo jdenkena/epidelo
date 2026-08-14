@@ -32,13 +32,12 @@ process MATCHMETHYLATION {
     output:
     // TODO nf-core: Named file extensions MUST be emitted for ALL output channels
     tuple val(meta), path("*Meth.sam"), emit: meth_sam
-    tuple val("${task.process}"), val('matchmethylation'), eval("matchmethylation --version"), topic: versions, emit: versions_matchmethylation
+    path "versions.yml", emit: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
-    def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     // TODO nf-core: Where possible, a command MUST be provided to obtain the version number of the software e.g. 1.10
     //               If the software is unable to output a version number on the command-line then it can be manually specified
@@ -51,14 +50,16 @@ process MATCHMETHYLATION {
     // TODO nf-core: Please indent the command appropriately (4 spaces!!) to help with readability ;)
     """
     python ${moduleDir}/scripts/matchMethylation_mods.py \\
-        $args \\
-        -@ $task.cpus \\
         --pathToSam ${rvm_sam} \\
         --output ${prefix}_Meth.sam
+
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        python: \$(python --version | sed 's/Python //g')
+    END_VERSIONS
     """
 
     stub:
-    def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     // TODO nf-core: A stub section should mimic the execution of the original module as best as possible
     //               Have a look at the following examples:
@@ -68,8 +69,14 @@ process MATCHMETHYLATION {
     //               - The definition of args `def args = task.ext.args ?: ''` above.
     //               - The use of the variable in the script `echo $args ` below.
     """
-    echo $args
-    
-    touch ${prefix}_Meth.sam
+    cat > ${prefix}_Meth.sam <<'END'
+@HD	VN:1.6	SO:unknown
+read1	0	chr1	1000	60	10M	*	0	0	AAAAAAAAAA	*
+END
+
+    cat <<-END_VERSIONS > versions.yml
+    "${task.process}":
+        python: "stub"
+    END_VERSIONS
     """
 }

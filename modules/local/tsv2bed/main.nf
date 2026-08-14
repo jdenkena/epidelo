@@ -4,8 +4,8 @@ process TSV2BED {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/4b/4b09f3d7bf55d23e5f6c043800c397c771ae22297c448391baf88ee1ba73d5f5/data':
-        'community.wave.seqera.io/library/r-base:4.4.0--dee4435c6355ada1' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/14/149427d34a276b2a47fca7186018201b926accd662b2f673a0fc00bf929e6e61/data':
+        'community.wave.seqera.io/library/findutils_r-base:c063c8601c9c4761' }"
 
     input:
     tuple val(meta), path(nphase_dir)

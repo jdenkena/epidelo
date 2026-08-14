@@ -1,11 +1,12 @@
 process NPHASE_PARTIAL {
     tag "${meta.id}"
-    label 'process_single'
+    label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/01/01423e6fa814109845161edd870f35b3a0ac66caa9525ed1d46e4e3c763c25a4/data':
-        'community.wave.seqera.io/library/bwa_gatk4_ngmlr_samtools_pruned:08bb91f0c94e59a6' }"
+    //container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    //    'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/01/01423e6fa814109845161edd870f35b3a0ac66caa9525ed1d46e4e3c763c25a4/data':
+    //    'community.wave.seqera.io/library/bwa_gatk4_ngmlr_samtools_pruned:08bb91f0c94e59a6' }"
+    container = '/no_backup/rbeekman/software/container/nPhase/fixed/nphase_fixed.sif'
 
     input:
     tuple val(meta), path(adjusted_sam), path(snps_vcf), path(hetsnps_vcf), path(fastq), path(ref), val(min_ovl), val(max_id)

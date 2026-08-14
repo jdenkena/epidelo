@@ -53,7 +53,7 @@ def tagByCluster(phasedPath, phasedID, sampleName, minOvl, maxID, minSim, minLen
         phasedID = "_".join([str(sampleName), str(minOvl), str(minSim), str(maxID), str(minLen)])
     
     ## read table of cluster assignments per read
-    clusterNamesPath = phasedPath + phasedID + "_clusterReadNames.tsv"
+    clusterNamesPath = phasedPath + "/" + phasedID + "_clusterReadNames.tsv"
     clusterNames = pd.read_table(clusterNamesPath, sep="\t", header = None, names = ["cluster", "read"])
     clusterNames = clusterNames.drop_duplicates()
     # remove reads assgined to more than one cluster completely
@@ -118,8 +118,10 @@ def tagByCluster(phasedPath, phasedID, sampleName, minOvl, maxID, minSim, minLen
 
     ## tag reads in samfile
     if pathToSamTagged == "":
-        longReads = "/".join(pathToSam.split("/")[:-1]) + "/"
-        samTagged = open(longReads + phasedID + ".sam", "w")
+        longReads = "/".join(pathToSam.split("/")[:-1]) 
+        if longReads == "": 
+            longReads = "."
+        samTagged = open(longReads + "/" + phasedID + ".sam", "w")
     else: 
         samTagged = open(pathToSamTagged, "w")
 

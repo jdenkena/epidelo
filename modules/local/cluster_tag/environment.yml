@@ -1,7 +1,6 @@
 channels:
-  - conda-forge
-  - bioconda
-  - defaults
-
+- conda-forge
+- bioconda
 dependencies:
-  - procps-ng
+- conda-forge::pandas=2.2.0
+- conda-forge::python=3.9.0

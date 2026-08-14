@@ -5,8 +5,8 @@ process CLUSTER_TAG {
      // TODO nf-core: See section in main README for further information regarding finding and adding container addresses to the section below.
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/cc/ccd32585d3cc35513ad4b4389b710b463d9f9e1a93a65f88a4cafb358295d058/data':
-        'community.wave.seqera.io/library/python:3.9.0--3955c847ce72ff80' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/1a/1ab3ec9fe74c79683194dac2a752a3b4c2fa87bb758bd38f3758d574062e493d/data':
+        'community.wave.seqera.io/library/pandas_python:9187dc69412d7b13' }"
 
     input:
     tuple val(meta), path(nphase_dir), path(methylation_sam), val(min_ovl), val(max_id)
@@ -23,7 +23,7 @@ process CLUSTER_TAG {
     def prefix = task.ext.prefix ?: meta.id
     """
     python ${moduleDir}/scripts/clusterTag.py \
-        --phasedPath ${nphase_dir} \
+        --phasedPath ${nphase_dir}/Phased/ \
         --maxID ${max_id} \
         --minOvl ${min_ovl} \
         --sampleName ${prefix} \

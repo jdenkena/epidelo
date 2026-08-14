@@ -1,0 +1,6 @@
+channels:
+- conda-forge
+- bioconda
+dependencies:
+- conda-forge::findutils=4.10.0
+- conda-forge::r-base=4.0.0

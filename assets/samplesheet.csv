@@ -1,2 +1,2 @@
-sample,bam,bam_index,fastq,ref_identify,reference,rvm_bed,variable_vcf,modified_bases_bed,sequencing_platform,basecaller,mod_caller,bam_mod_tags
-MCL,testData/MCL.bam,testData/MCL.bam.bai,,/no_backup/rbeekman/jdenkena/results/epiDELO/GenomicData/GRCh38.primary_assembly.genome_Meth.fa,/no_backup/rbeekman/jdenkena/results/epiDELO/GenomicData/GRCh38.primary_assembly.genome_Meth.fa,testData/regions_variableMCL_chrX.bed,testData/shortreads_variableMCL_chrX.vcf,,ONT,megalodon,megalodon,MM_ML
+sample,bam,bam_index,reference,rvm_bed,variable_vcf,modified_bases_bed,sequencing_platform,basecaller,mod_caller,bam_mod_tags
+MCL,testData/MCL.bam,testData/MCL.bam.bai,/db/gencode/human/release_47/GRCh38.primary_assembly.genome.fa.gz,,,testData/modified_bases.5mC.chrX.bed,ONT,megalodon,megalodon,MM_ML

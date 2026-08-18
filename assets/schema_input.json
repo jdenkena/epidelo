@@ -45,51 +45,13 @@
                 ],
                 "description": "Optional BAM index. The current bedtools-intersect branch does not require it, but retaining it in the sheet is useful for QC or future indexed subsetting."
             },
-            "fastq": {
-                "anyOf": [
-                    {
-                        "type": "null"
-                    },
-                    {
-                        "type": "string",
-                        "maxLength": 0
-                    },
-                    {
-                        "type": "string",
-                        "format": "file-path",
-                        "exists": true,
-                        "pattern": "^\\S+\\.(fastq|fq)(\\.gz)?$",
-                        "errorMessage": "Nanopore reads must be provided as .fastq, .fq, .fastq.gz or .fq.gz without spaces."
-                    }
-                ],
-                "description": "Nanopore read FASTQ passed to nphase partial as longReads."
-            },
-            "ref_identify": {
-                "anyOf": [
-                    {
-                        "type": "null"
-                    },
-                    {
-                        "type": "string",
-                        "maxLength": 0
-                    },
-                    {
-                        "type": "string",
-                        "format": "file-path",
-                        "exists": true,
-                        "pattern": "^\\S+\\.(fa|fasta|fna)(\\.gz)?$",
-                        "errorMessage": "Reference for identifyVariable must be empty or a .fa/.fasta/.fna path without spaces."
-                    }
-                ],
-                "description": "Reference FASTA used by identifyVariable.R. Required when rvm_bed and variable_vcf are not supplied."
-            },
             "reference": {
                 "type": "string",
                 "format": "file-path",
                 "exists": true,
                 "pattern": "^\\S+\\.(fa|fasta|fna)(\\.gz)?$",
                 "errorMessage": "nPhase reference must be a .fa/.fasta/.fna path without spaces.",
-                "description": "Methylation-aware reference FASTA passed to nphase partial."
+                "description": "Reference FASTA passed to nphase partial."
             },
             "rvm_bed": {
                 "anyOf": [
@@ -269,48 +231,6 @@
                         "rvm_bed"
                     ],
                     "errorMessage": "rvm_bed must be provided when variable_vcf is provided."
-                }
-            },
-            {
-                "if": {
-                    "not": {
-                        "allOf": [
-                            {
-                                "properties": {
-                                    "rvm_bed": {
-                                        "type": "string",
-                                        "pattern": "^\\S"
-                                    }
-                                },
-                                "required": [
-                                    "rvm_bed"
-                                ]
-                            },
-                            {
-                                "properties": {
-                                    "variable_vcf": {
-                                        "type": "string",
-                                        "pattern": "^\\S"
-                                    }
-                                },
-                                "required": [
-                                    "variable_vcf"
-                                ]
-                            }
-                        ]
-                    }
-                },
-                "then": {
-                    "properties": {
-                        "ref_identify": {
-                            "type": "string",
-                            "pattern": "^\\S"
-                        }
-                    },
-                    "required": [
-                        "ref_identify"
-                    ],
-                    "errorMessage": "ref_identify must be provided when RVMs and variable positions are calculated by the pipeline."
                 }
             }
         ]

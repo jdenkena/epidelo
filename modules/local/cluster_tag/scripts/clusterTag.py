@@ -50,7 +50,7 @@ def parse_args():
 def tagByCluster(phasedPath, phasedID, sampleName, minOvl, maxID, minSim, minLen, pathToSam, pathToSamTagged):
     print("Start Clustertagging ...")
     if phasedID == "":
-        phasedID = "_".join([str(sampleName), str(minOvl), str(minSim), str(maxID), str(minLen)])
+        phasedID = sampleName + "_" + f"{minOvl:g}_{minSim:g}_{maxID:g}_{minLen:g}"
     
     ## read table of cluster assignments per read
     clusterNamesPath = phasedPath + "/" + phasedID + "_clusterReadNames.tsv"

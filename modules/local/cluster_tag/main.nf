@@ -9,7 +9,7 @@ process CLUSTER_TAG {
         'community.wave.seqera.io/library/pandas_python:9187dc69412d7b13' }"
 
     input:
-    tuple val(meta), path(nphase_dir), path(methylation_sam), val(min_ovl), val(max_id)
+    tuple val(meta), path(nphase_dir), path(methylation_sam), val(min_ovl), val(min_sim), val(max_id), val(min_len)
 
     output:
     tuple val(meta), path("${meta.id}*.sam"), emit: tagged_sam
@@ -22,12 +22,14 @@ process CLUSTER_TAG {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: meta.id
     """
-    python ${moduleDir}/scripts/clusterTag.py \
-        --phasedPath ${nphase_dir}/Phased/ \
-        --maxID ${max_id} \
-        --minOvl ${min_ovl} \
-        --sampleName ${prefix} \
-        --pathToSam ${methylation_sam} \
+    python ${moduleDir}/scripts/clusterTag.py \\
+        --phasedPath ${nphase_dir}/Phased/ \\
+        --minOvl ${min_ovl} \\
+        --minSim ${min_sim} \\
+        --maxID ${max_id} \\
+        --minLen ${min_len} \\
+        --sampleName ${prefix} \\
+        --pathToSam ${methylation_sam} \\
         ${args}
 
     """

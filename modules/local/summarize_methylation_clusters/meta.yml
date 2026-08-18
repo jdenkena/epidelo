@@ -1,0 +1,123 @@
+name: "summarize_methylation_clusters"
+description: Summarize deconvoluted methylation-cluster regions from concatenated RVM-tagged nPhase output
+keywords:
+  - methylation
+  - nanopore
+  - nphase
+  - clustering
+  - genomics
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information.
+          Expected to contain at least `id`, for example:
+          `[ id:'sample1' ]`
+    - regions:
+        type: file
+        description: BED file containing the sample RVMs
+        pattern: "*.bed"
+    - variants:
+        type: file
+        description: Concatenated RVM-tagged nPhase variants table
+        pattern: "*_variants.tsv"
+    - phased:
+        type: file
+        description: Concatenated RVM-tagged nPhase phasedDataSimple table
+        pattern: "*_phasedDataSimple.tsv"
+    - reads:
+        type: file
+        description: Concatenated RVM-tagged nPhase clusterReadNames table
+        pattern: "*_clusterReadNames.tsv"
+output:
+  multi_regions:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "MultiClusterRegions.txt":
+          type: file
+          description: Summarized regions containing more than one methylation cluster
+          pattern: "MultiClusterRegions.txt"
+  one_regions:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "OneClusterRegions.txt":
+          type: file
+          description: Summarized regions containing one methylation cluster
+          pattern: "OneClusterRegions.txt"
+  multi_variants:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "MultiClusterVariants.txt":
+          type: file
+          description: Variants overlapping summarized multi-cluster regions
+          pattern: "MultiClusterVariants.txt"
+  one_variants:
+    - - meta:
+          type: map
+          description: Groovy Map containing sample information
+      - "OneClusterVariants.txt":
+          type: file
+          description: Variants overlapping summarized one-cluster regions
+          pattern: "OneClusterVariants.txt"
+  versions_r:
+    - - "${task.process}":
+          type: string
+          description: The process the version was collected from
+      - r:
+          type: string
+          description: The tool name
+      - "Rscript --version 2>&1 | sed 's/^Rscript (R) version //; s/ .*//'":
+          type: eval
+          description: R version
+  versions_optparse:
+    - - "${task.process}":
+          type: string
+          description: The process the version was collected from
+      - optparse:
+          type: string
+          description: The package name
+      - "Rscript -e 'cat(as.character(packageVersion(\"optparse\")))'":
+          type: eval
+          description: optparse package version
+
+  versions_genomicranges:
+    - - "${task.process}":
+          type: string
+          description: The process the version was collected from
+      - GenomicRanges:
+          type: string
+          description: The package name
+      - "Rscript -e 'cat(as.character(packageVersion(\"GenomicRanges\")))'":
+          type: eval
+          description: GenomicRanges package version
+
+  versions_datatable:
+    - - "${task.process}":
+          type: string
+          description: The process the version was collected from
+      - data.table:
+          type: string
+          description: The package name
+      - "Rscript -e 'cat(as.character(packageVersion(\"data.table\")))'":
+          type: eval
+          description: data.table package version
+tools:
+  - "r":
+      description: R statistical computing environment
+      homepage: "https://www.r-project.org/"
+      documentation: "https://www.r-project.org/other-docs.html"
+      licence: ["GPL-2.0-or-later"]
+topics:
+  versions:
+    - - process:
+          type: string
+          description: The process the version was collected from
+      - tool:
+          type: string
+          description: The tool or package name
+      - version:
+          type: string
+          description: The tool or package version

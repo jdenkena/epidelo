@@ -2,6 +2,10 @@ process MAX_READ_LENGTH_FROM_SAM {
     tag "${meta.id}"
     label 'process_single'
 
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'quay.io/biocontainers/coreutils:9.11':
+        'quay.io/biocontainers/coreutils:9.11' }"
+
     input:
     tuple val(meta), path(sam)
 

@@ -238,7 +238,45 @@
                     "description": "Display hidden parameters in the help message (only works when --help or --help_full are provided)."
                 }
             }
+        }, 
+        "analysis_options": {
+        "title": "Analysis options",
+        "type": "object",
+        "properties": {
+            "lower_quantile": {
+                "type": "number",
+                "default": 0.25
+            },
+            "upper_quantile": {
+                "type": "number",
+                "default": 0.75
+            },
+            "min_reads": {
+                "type": "integer",
+                "default": 10
+            },
+            "min_ovl": {
+                "type": "number",
+                "default": 0.1
+            },
+            "min_sim": {
+                "type": "number",
+                "default": 0.01
+            },
+            "max_id": {
+                "type": "number",
+                "default": 0.1
+            },
+            "min_len": {
+                "type": "number",
+                "default": 0
+            },
+            "drop_empty_rvm_vcf": {
+                "type": "boolean",
+                "default": true
+            }
         }
+    }
     },
     "allOf": [
         {
@@ -252,6 +290,9 @@
         },
         {
             "$ref": "#/$defs/generic_options"
+        },
+        {
+            "$ref": "#/$defs/analysis_options"
         }
     ]
 }

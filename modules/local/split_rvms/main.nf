@@ -27,7 +27,7 @@ process SPLIT_RVMS {
         cp ${rvm_bed} rvm_input.bed
     fi
 
-    printf 'rvm_id\\trvm_chrom\\trvm_start\\trvm_end\\trvm_name\\trvm_bed\\n' > rvm_manifest.tsv
+    printf 'rvm_id\\trvm_chrom\\trvm_start\\trvm_end\\trvm_name\\n' > rvm_manifest.tsv
 
     cat > split_rvms.awk <<'AWK'
     BEGIN {
@@ -80,7 +80,7 @@ process SPLIT_RVMS {
             safe_chrom = "unknown_chrom"
         }
 
-        rvm_id = sprintf("%s__%s__%s__%s", safe_rvm_name, safe_chrom, start, end)
+        rvm_id = sprintf("%s_%s_%s_%s", safe_rvm_name, safe_chrom, start, end)
 
         if (rvm_id in seen) {
             printf("Duplicate RVM ID generated: %s. Check column 4 names and coordinates in the RVM BED file.\\n", rvm_id) > "/dev/stderr"
@@ -93,7 +93,7 @@ process SPLIT_RVMS {
         print chrom, start, end, rvm_name > out
         close(out)
 
-        print rvm_id, chrom, start, end, rvm_name, out >> "rvm_manifest.tsv"
+        print rvm_id, chrom, start, end, rvm_name >> "rvm_manifest.tsv"
     }
 
     END {
@@ -111,13 +111,13 @@ process SPLIT_RVMS {
     """
     mkdir -p rvms
 
-    cat > rvms/rvm1__chr1__1000__2000.bed <<END
+    cat > rvms/rvm1_chr1_1000_2000.bed <<END
 chr1	1000	2000	rvm1
 END
 
     cat > rvm_manifest.tsv <<END
-rvm_id	rvm_chrom	rvm_start	rvm_end	rvm_name	rvm_bed
-rvm1__chr1__1000__2000	chr1	1000	2000	rvm1	rvms/rvm1__chr1__1000__2000.bed
+rvm_id	rvm_chrom	rvm_start	rvm_end	rvm_name
+rvm1_chr1_1000_2000	chr1	1000	2000	rvm1
 END
     """
 }

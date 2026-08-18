@@ -107,8 +107,6 @@ workflow PIPELINE_INITIALISATION {
             meta,
             bam,
             bam_index,
-            fastq,
-            ref_identify,
             reference,
             rvm_bed,
             variable_vcf,
@@ -131,13 +129,6 @@ workflow PIPELINE_INITIALISATION {
             def precomputed_rvms = has_rvm_bed && has_variable_vcf
             def calculate_rvms   = !precomputed_rvms
 
-            if (calculate_rvms && !samplesheetValuePresent(ref_identify)) {
-                error(
-                    "Samplesheet error for '${meta.id}': " +
-                    "'ref_identify' is required when 'rvm_bed' and 'variable_vcf' are not provided."
-                )
-            }
-
             meta = meta + [
                 single_end          : true,
                 long_read           : true,
@@ -154,8 +145,6 @@ workflow PIPELINE_INITIALISATION {
                 meta,
                 bam,
                 optionalSamplesheetValue(bam_index),
-                optionalSamplesheetValue(fastq),
-                optionalSamplesheetValue(ref_identify),
                 reference,
                 optionalSamplesheetValue(rvm_bed),
                 optionalSamplesheetValue(variable_vcf),
@@ -239,8 +228,6 @@ def validateInputSamplesheet(input) {
         metas,
         bams,
         bam_indexes,
-        fastqs,
-        ref_identifies,
         references,
         rvm_beds,
         variable_vcfs,
@@ -258,8 +245,6 @@ def validateInputSamplesheet(input) {
     def meta               = metas[0]
     def bam                = bams[0]
     def bam_index          = bam_indexes[0]
-    def fastq              = fastqs[0]
-    def ref_identify       = ref_identifies[0]
     def reference         = references[0]
     def rvm_bed            = rvm_beds[0]
     def variable_vcf       = variable_vcfs[0]
@@ -284,13 +269,6 @@ def validateInputSamplesheet(input) {
         )
     }
 
-    if (meta.calculate_rvms && !samplesheetValuePresent(ref_identify)) {
-        error(
-            "Please check input samplesheet -> sample '${id}' is missing 'ref_identify'. " +
-            "This is required when RVMs and variable positions are calculated by the pipeline."
-        )
-    }
-
     if (meta.precomputed_rvms && (!has_rvm_bed || !has_variable_vcf)) {
         error(
             "Please check input samplesheet -> sample '${id}' is marked as using precomputed RVMs, " +
@@ -302,8 +280,6 @@ def validateInputSamplesheet(input) {
         meta,
         bam,
         optionalSamplesheetValue(bam_index),
-        optionalSamplesheetValue(fastq),
-        optionalSamplesheetValue(ref_identify),
         reference,
         optionalSamplesheetValue(rvm_bed),
         optionalSamplesheetValue(variable_vcf),

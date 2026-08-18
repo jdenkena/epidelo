@@ -6,13 +6,21 @@ process NPHASE_PARTIAL {
     //container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
     //    'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/01/01423e6fa814109845161edd870f35b3a0ac66caa9525ed1d46e4e3c763c25a4/data':
     //    'community.wave.seqera.io/library/bwa_gatk4_ngmlr_samtools_pruned:08bb91f0c94e59a6' }"
-    container = '/no_backup/rbeekman/software/container/nPhase/fixed/nphase_fixed.sif'
+    container '/no_backup/rbeekman/software/container/nPhase/fixed/nphase_fixed.sif'
 
     input:
-    tuple val(meta), path(adjusted_sam), path(snps_vcf), path(hetsnps_vcf), path(fastq), path(ref), val(min_ovl), val(max_id)
+    tuple val(meta), 
+          path(adjusted_sam), 
+          path(shortreads_vcf), 
+          path(fastq), path(ref), 
+          val(min_ovl), 
+          val(min_sim), 
+          val(max_id), 
+          val(min_len), 
+          val(drop_empty_rvm_vcf)
 
     output:
-    tuple val(meta), path("${meta.id}"), emit: nphase_dir
+    tuple val(meta), path("${meta.id}"), optional: true, emit: nphase_dir
     tuple val("${task.process}"), val('nphase'), eval('nphase --version 2>&1 | head -n 1 || true'), emit: versions_nphase, topic: versions
 
     when:
@@ -23,14 +31,25 @@ process NPHASE_PARTIAL {
     """
     set -euo pipefail
 
-    mkdir -p ${meta.id}/Mapped/longReads ${meta.id}/VariantCalls/shortReads ${meta.id}/Phased
+    records=\$(grep -vc '^#' ${shortreads_vcf} || true)
+    drop_empty=\$(printf '%s' '${drop_empty_rvm_vcf}' | tr '[:upper:]' '[:lower:]')
+
+    if [[ "\${drop_empty}" == "true" && "\${records}" -eq 0 ]]; then
+        echo "No variant records overlap ${meta.id}; skipping nPhase."
+        exit 0
+    fi
+
+    mkdir -p ${meta.id}/Mapped/longReads \
+             ${meta.id}/VariantCalls/shortReads \
+             ${meta.id}/Phased
     cp ${adjusted_sam} ${meta.id}/Mapped/longReads/${meta.id}_adjusted.sam
-    cp ${snps_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.SNPs.vcf
-    cp ${hetsnps_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.hetSNPs.vcf
+    cp ${shortreads_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.SNPs.vcf
 
     nphase partial \
-        --maxID ${max_id} \
         --minOvl ${min_ovl} \
+        --maxID ${max_id} \
+        --minSim ${min_sim} \
+        --minLen ${min_len} \
         --sampleName ${meta.id} \
         --reference ${ref} \
         --output . \
@@ -45,8 +64,7 @@ process NPHASE_PARTIAL {
     set -euo pipefail
     mkdir -p ${meta.id}/Mapped/longReads ${meta.id}/VariantCalls/shortReads ${meta.id}/Phased
     cp ${adjusted_sam} ${meta.id}/Mapped/longReads/${meta.id}_adjusted.sam
-    cp ${snps_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.SNPs.vcf
-    cp ${hetsnps_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.hetSNPs.vcf
+    cp ${shortreads_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.SNPs.vcf
     cat > ${meta.id}/Phased/${meta.id}_${min_ovl}_0.01_${max_id}_0_variants.tsv <<'TSV'
 variant_id	value
 stub_variant	1

@@ -3,23 +3,26 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_MAXDIST      } from '../modules/nf-core/samtools/view/main'
-include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_BAM_TO_SAM     } from '../modules/nf-core/samtools/view/main'
-include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_SAM_TO_BAM     } from '../modules/nf-core/samtools/view/main'
-include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_REMOVE_HEADER  } from '../modules/nf-core/samtools/view/main'
+include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_MAXDIST       } from '../modules/nf-core/samtools/view/main'
+include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_BAM_TO_SAM    } from '../modules/nf-core/samtools/view/main'
+include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_SAM_TO_BAM    } from '../modules/nf-core/samtools/view/main'
+include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_REMOVE_HEADER } from '../modules/nf-core/samtools/view/main'
+include { SAMTOOLS_BAM2FQ } from '../modules/nf-core/samtools/bam2fq/main'
+include { SAMTOOLS_MERGE  } from '../modules/nf-core/samtools/merge/main'
+include { SAMTOOLS_INDEX  } from '../modules/nf-core/samtools/index/main'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_BAM_RVM } from '../modules/nf-core/bedtools/intersect/main'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_VCF_RVM } from '../modules/nf-core/bedtools/intersect/main'
 
 include { MAX_READ_LENGTH_FROM_SAM } from '../modules/local/max_read_length_from_sam/main'
 include { IDENTIFY_VARIABLE        } from '../modules/local/identify_variable/main'
 include { SPLIT_RVMS               } from '../modules/local/split_rvms/main'
-include { PREPARE_SHORTREAD_VARIANTS } from '../modules/local/prepare_shortread_variants/main'
 include { MATCHMETHYLATION         } from '../modules/local/matchmethylation'
 include { NPHASE_PARTIAL           } from '../modules/local/nphase/partial/main'
 include { CLUSTER_TAG              } from '../modules/local/cluster_tag/main'
 include { TSV2BED                  } from '../modules/local/tsv2bed/main'
 include { TAG_RVM_TABLES           } from '../modules/local/tag_rvm_tables/main'
 include { GATHER_TAGGED_TABLES     } from '../modules/local/gather_tagged_tables/main'
+include { SUMMARIZE_METHYLATION_CLUSTERS } from '../modules/local/summarize_methylation_clusters/main'
 
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_epidelo_pipeline'
@@ -33,7 +36,7 @@ include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_epid
 workflow EPIDELO {
 
     take:
-    ch_samplesheet // channel: [ meta, bam, bam_index, fastq, ref_identify, reference, rvm_bed, variable_vcf, modified_bases_bed ]
+    ch_samplesheet // channel: [ meta, bam, bam_index, reference, rvm_bed, variable_vcf, modified_bases_bed ]
 
     main:
 
@@ -46,13 +49,20 @@ workflow EPIDELO {
     ch_empty_chromsizes = channel.value(tuple([ id: 'no_chromsizes' ], []))
     ch_no_index_format  = channel.value('')
 
+    ch_empty_merge_reference = channel.value(
+        tuple(
+            [ id: 'no_reference' ],
+            [],
+            [],
+            []
+        )
+    )
+
     // Keep a sample-level context keyed by sample ID for later joins.
     ch_sample_context = ch_samplesheet.map {
         meta,
         bam,
         bam_index,
-        fastq,
-        ref_identify,
         reference,
         rvm_bed,
         variable_vcf,
@@ -62,8 +72,6 @@ workflow EPIDELO {
                 meta,
                 bam,
                 bam_index,
-                fastq,
-                ref_identify,
                 reference,
                 rvm_bed,
                 variable_vcf,
@@ -76,8 +84,6 @@ workflow EPIDELO {
         meta,
         bam,
         bam_index,
-        fastq,
-        ref_identify,
         reference,
         rvm_bed,
         variable_vcf,
@@ -89,8 +95,6 @@ workflow EPIDELO {
         meta,
         bam,
         bam_index,
-        fastq,
-        ref_identify,
         reference,
         rvm_bed,
         variable_vcf,
@@ -106,8 +110,6 @@ workflow EPIDELO {
             meta,
             bam,
             bam_index,
-            fastq,
-            ref_identify,
             reference,
             rvm_bed,
             variable_vcf,
@@ -128,25 +130,22 @@ workflow EPIDELO {
         meta,
         bam,
         bam_index,
-        fastq,
-        ref_identify,
-        ref_nphase,
+        reference,
         rvm_bed,
         variable_vcf,
         modified_bases_bed ->
-            tuple(meta.id, bam, ref_identify)
+            tuple(meta.id, modified_bases_bed, reference)
     }
 
     ch_identify_variable_input = MAX_READ_LENGTH_FROM_SAM.out.maxdist
         .map { meta, maxdist -> tuple(meta.id, meta, maxdist) }
         .join(ch_calculate_context)
-        .map { sample_id, meta, maxdist, bam, ref_identify ->
+        .map { sample_id, meta, maxdist, modified_bases_bed, reference ->
             tuple(
                 meta,
-                bam,
+                modified_bases_bed,
                 maxdist,
-                ref_identify,
-                file(params.identify_variable_script, checkIfExists: true),
+                reference,
                 params.lower_quantile,
                 params.upper_quantile,
                 params.min_reads,
@@ -171,9 +170,7 @@ workflow EPIDELO {
         meta,
         bam,
         bam_index,
-        fastq,
-        ref_identify,
-        ref_nphase,
+        reference,
         rvm_bed,
         variable_vcf,
         modified_bases_bed ->
@@ -182,7 +179,21 @@ workflow EPIDELO {
 
     ch_rvm_source = ch_rvm_source_calculated.mix(ch_rvm_source_precomputed)
 
-    
+    //
+    // Keep the original RVM BED for final sample-level summarization
+    //
+    ch_regions_by_sample = ch_rvm_source.map {
+        sample_id,
+        meta,
+        rvm_bed,
+        variable_vcf ->
+
+            tuple(
+                sample_id,
+                rvm_bed
+            )
+    }
+
     //
     // Split the RVM BED into one one-line BED files per RVM
     //
@@ -207,10 +218,10 @@ workflow EPIDELO {
             def fname  = bed_file.getFileName().toString()
             def rvm_id = fname.replaceFirst(/\.bed$/, '')
 
-            def fields = rvm_id.split(/__/).toList()
+            def fields = rvm_id.split(/_/).toList()
 
             if (fields.size() < 4) {
-                error "Could not parse RVM ID '${rvm_id}'. Expected: <rvm_name>__<chromosome>__<start>__<end>"
+                error "Could not parse RVM ID '${rvm_id}'. Expected: <rvm_name>_<chromosome>_<start>_<end>"
             }
 
             def chrom = fields[-3]
@@ -243,14 +254,12 @@ workflow EPIDELO {
         sample_meta,
         bam,
         bam_index,
-        fastq,
-        ref_identify,
         reference,
         source_rvm_bed,
         variable_vcf,
         modified_bases_bed ->
 
-            tuple(sample_id, bam, fastq, reference, variable_vcf)
+            tuple(sample_id, bam, reference)
     }
 
     //
@@ -258,16 +267,16 @@ workflow EPIDELO {
     //
     ch_rvm_with_sample_inputs = ch_rvm_beds
         .combine(ch_sample_rvm_inputs, by: 0)
+        .combine(ch_variable_vcf_by_sample, by: 0)
         .map {
             sample_id,
             rvm_meta,
             rvm_bed,
             bam,
-            fastq,
             reference,
             variable_vcf ->
 
-                tuple(rvm_meta, rvm_bed, bam, fastq, reference, variable_vcf)
+                tuple(rvm_meta, rvm_bed, bam, reference, variable_vcf)
     }
 
     //
@@ -277,7 +286,6 @@ workflow EPIDELO {
         rvm_meta,
         rvm_bed,
         bam,
-        fastq, 
         reference,
         variable_vcf ->
 
@@ -296,7 +304,6 @@ workflow EPIDELO {
         rvm_meta,
         rvm_bed,
         bam,
-        fastq, 
         reference,
         variable_vcf ->
 
@@ -306,15 +313,6 @@ workflow EPIDELO {
     BEDTOOLS_INTERSECT_VCF_RVM(
         ch_vcf_rvm_intersect_input,
         ch_empty_chromsizes,
-    )
-
-    PREPARE_SHORTREAD_VARIANTS(
-        BEDTOOLS_INTERSECT_VCF_RVM.out.intersect.map {
-            meta,
-            vcf ->
-
-                tuple(meta, vcf, params.drop_empty_rvm_vcf)
-        },
     )
 
     //
@@ -332,6 +330,11 @@ workflow EPIDELO {
         SAMTOOLS_VIEW_BAM_TO_SAM.out.sam.map { meta, sam -> tuple(meta, sam) },
     )
 
+    SAMTOOLS_BAM2FQ(
+        MATCHMETHYLATION.out.meth_sam,
+        false
+    )
+    
     SAMTOOLS_VIEW_REMOVE_HEADER(
         MATCHMETHYLATION.out.meth_sam.map { meta, meth_sam -> tuple(meta, meth_sam, []) },
         ch_empty_reference,
@@ -343,22 +346,31 @@ workflow EPIDELO {
     //
     // Run nPhase per RVM.
     //
-    ch_rvm_fastq_ref = ch_rvm_with_sample_inputs.map {
+    ch_rvm_reference = ch_rvm_with_sample_inputs.map {
         rvm_meta,
         rvm_bed,
         bam,
-        fastq,
         reference,
         variable_vcf ->
 
-            tuple(rvm_meta, fastq, reference)
+            tuple(rvm_meta, reference)
     }
 
     ch_nphase_inputs = SAMTOOLS_VIEW_REMOVE_HEADER.out.sam
-        .join(PREPARE_SHORTREAD_VARIANTS.out.variantcalls)
-        .join(ch_rvm_fastq_ref)
-        .map { meta, adjusted_sam, snps_vcf, hetsnps_vcf, fastq, reference ->
-            tuple(meta, adjusted_sam, snps_vcf, hetsnps_vcf, fastq, reference, params.min_ovl, params.max_id)
+        .join(BEDTOOLS_INTERSECT_VCF_RVM.out.intersect)
+        .join(SAMTOOLS_BAM2FQ.out.reads)
+        .join(ch_rvm_reference)
+        .map { meta, adjusted_sam, shortreads_vcf, fastq, reference ->
+            tuple(meta, 
+            adjusted_sam, 
+            shortreads_vcf,
+            fastq, 
+            reference, 
+            params.min_ovl, 
+            params.min_sim, 
+            params.max_id,
+            params.min_len, 
+            params.drop_empty_rvm_vcf)
         }
 
     NPHASE_PARTIAL(
@@ -372,25 +384,65 @@ workflow EPIDELO {
         NPHASE_PARTIAL.out.nphase_dir
             .join(MATCHMETHYLATION.out.meth_sam)
             .map { meta, nphase_dir, meth_sam ->
-                tuple(meta, nphase_dir, meth_sam, params.min_ovl, params.max_id)
+                tuple(meta, nphase_dir, meth_sam, params.min_ovl, params.min_sim, params.max_id, params.min_len)
             },
     )
 
-    SAMTOOLS_VIEW_SAM_TO_BAM(CLUSTER_TAG.out.tagged_sam.map { meta, tagged_sam -> tuple(meta, tagged_sam, []) }, 
+    SAMTOOLS_VIEW_SAM_TO_BAM(
+        CLUSTER_TAG.out.tagged_sam
+            .map { meta, tagged_sam ->
+                tuple(meta, tagged_sam, [])
+            },
         ch_empty_reference,
         ch_empty_qname,
         ch_empty_bed_filter,
         ch_no_index_format,
-        )
-
-    TSV2BED(
-        NPHASE_PARTIAL.out.nphase_dir,
     )
 
+
+    //
+    // Gather tagged BAMs per sample
+    //
+    ch_bams_by_sample = SAMTOOLS_VIEW_SAM_TO_BAM.out.bam
+        .map { meta, bam ->
+            tuple(meta.sample_id, bam)
+        }
+        .groupTuple()
+        .map { sample_id, bams ->
+            def sample_meta = [
+                id        : sample_id,
+                sample_id : sample_id
+            ]
+
+            tuple(
+                sample_meta,
+                bams,
+                []
+            )
+        }
+
+    //
+    // Merge all RVM BAMs for each sample
+    //
+    SAMTOOLS_MERGE(
+        ch_bams_by_sample,
+        ch_empty_merge_reference
+    )
+
+    SAMTOOLS_INDEX(
+        SAMTOOLS_MERGE.out.bam
+    )
+    
+    //
+    // Tag nPhase TSV files with RVM ID
+    //
     TAG_RVM_TABLES(
-       TSV2BED.out.tables,
+        NPHASE_PARTIAL.out.nphase_dir
     )
 
+    //
+    // Gather TSVs per sample
+    //
     ch_variants_by_sample = TAG_RVM_TABLES.out.variants
         .map { meta, variants -> tuple(meta.sample_id, variants) }
         .groupTuple()
@@ -399,15 +451,113 @@ workflow EPIDELO {
         .map { meta, phased -> tuple(meta.sample_id, phased) }
         .groupTuple()
 
+    ch_reads_by_sample = TAG_RVM_TABLES.out.reads
+    .map { meta, file ->
+        tuple(meta.sample_id, file)
+    }
+    .groupTuple()
+
+    //
+    // Join the three groups
+    //
+    ch_tables_by_sample = ch_variants_by_sample
+        .join(ch_phased_by_sample)
+        .join(ch_reads_by_sample)
+        .map {
+            sample_id,
+            variants,
+            phased,
+            reads ->
+
+            def meta = [
+                id        : sample_id,
+                sample_id : sample_id
+            ]
+
+            tuple(
+                meta,
+                variants,
+                phased,
+                reads, 
+                params.min_ovl,
+                params.min_sim,
+                params.max_id,
+                params.min_len
+            )
+        }
+
     GATHER_TAGGED_TABLES(
-        ch_variants_by_sample
-            .join(ch_phased_by_sample)
-            .map { sample_id, variants, phased ->
-            def meta = [ id: sample_id ]
-            tuple(meta, variants, phased)
-        },
+        ch_tables_by_sample,
     )
 
+    //
+    // Convert combined TSVs to BED
+    //
+    TSV2BED(
+        GATHER_TAGGED_TABLES.out.tables,
+    )
+
+    //
+    // Extract individual collected tables for workflow outputs
+    //
+    ch_gathered_variants = GATHER_TAGGED_TABLES.out.tables
+        .map { meta, variants, phased, reads ->
+            tuple(meta, variants)
+        }
+
+    ch_gathered_phased = GATHER_TAGGED_TABLES.out.tables
+        .map { meta, variants, phased, reads ->
+            tuple(meta, phased)
+        }
+
+    ch_gathered_reads = GATHER_TAGGED_TABLES.out.tables
+        .map { meta, variants, phased, reads ->
+            tuple(meta, reads)
+        }
+
+    //
+    // Prepare sample-level input for methylation-cluster summarization
+    //
+    ch_summarize_input = GATHER_TAGGED_TABLES.out.tables
+        .map {
+            meta,
+            variants,
+            phased,
+            reads ->
+
+            tuple(
+                meta.id,
+                meta,
+                variants,
+                phased,
+                reads
+            )
+        }
+        .join(ch_regions_by_sample)
+        .map {
+            sample_id,
+            meta,
+            variants,
+            phased,
+            reads,
+            regions ->
+
+            tuple(
+                meta,
+                regions,
+                variants,
+                phased,
+                reads
+            )
+        }
+
+    //
+    // Summarize deconvoluted methylation regions
+    //
+    SUMMARIZE_METHYLATION_CLUSTERS(
+        ch_summarize_input
+    ) 
+       
     //
     // Collate and save software versions
     //
@@ -440,8 +590,14 @@ workflow EPIDELO {
 
     
     emit:
-    variants = GATHER_TAGGED_TABLES.out.variants
-    phased   = GATHER_TAGGED_TABLES.out.phased
+    variants = ch_gathered_variants
+    phased   = ch_gathered_phased
+    reads    = ch_gathered_reads
+    multi_cluster_regions = SUMMARIZE_METHYLATION_CLUSTERS.out.multi_regions
+    one_cluster_regions = SUMMARIZE_METHYLATION_CLUSTERS.out.one_regions
+    multi_cluster_variants = SUMMARIZE_METHYLATION_CLUSTERS.out.multi_variants
+    one_cluster_variants = SUMMARIZE_METHYLATION_CLUSTERS.out.one_variants
+    
     versions       = ch_versions                 // channel: [ path(versions.yml) ]
 
 }

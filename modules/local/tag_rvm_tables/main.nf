@@ -7,11 +7,12 @@ process TAG_RVM_TABLES {
         'quay.io/aptible/alpine:3.3' }"
 
     input:
-    tuple val(meta), path(variants), path(phased)
+    tuple val(meta), path(nphase_dir)
 
     output:
-    tuple val(meta), path('*_variants.rvm_tagged.bed'), emit: variants
-    tuple val(meta), path('*_phasedDataSimple.rvm_tagged.bed'), emit: phased
+    tuple val(meta), path('*_variants.rvm_tagged.tsv'), emit: variants
+    tuple val(meta), path('*_phasedDataSimple.rvm_tagged.tsv'), emit: phased
+    tuple val(meta), path('*_clusterReadNames.rvm_tagged.tsv'), emit: reads
     tuple val("${task.process}"), val('awk'), eval('echo unknown'), topic: versions, emit: versions
 
     when:
@@ -21,27 +22,72 @@ process TAG_RVM_TABLES {
     def prefix = task.ext.prefix ?: meta.id
     def rvm_id = meta.rvm_id
     """
-    awk -v rvm_id="${rvm_id}" 'BEGIN{OFS="\\t"} NF >= 4 {
-        \$4 = rvm_id "_" \$4
-        print
-    }' ${variants} > ${prefix}_variants.rvm_tagged.bed
+    variants_file=""
+    for f in "${nphase_dir}"/Phased/*_variants.tsv; do
+        [[ -e "\$f" ]] || continue
+        variants_file="\$f"
+        break
+    done
+
+    phased_file=""
+    for f in "${nphase_dir}"/Phased/*_phasedDataSimple.tsv; do
+        [[ -e "\$f" ]] || continue
+        phased_file="\$f"
+        break
+    done
+
+    reads_file=""
+    for f in "${nphase_dir}"/Phased/*_clusterReadNames.tsv; do
+        [[ -e "\$f" ]] || continue
+        reads_file="\$f"
+        break
+    done
+
+    if [[ -z "\$variants_file" ]]; then
+        echo "ERROR: Could not find *_variants.tsv in ${nphase_dir}" >&2
+        exit 1
+    fi
+
+    if [[ -z "\$phased_file" ]]; then
+        echo "ERROR: Could not find *_phasedDataSimple.tsv in ${nphase_dir}" >&2
+        exit 1
+    fi
+
+    if [[ -z "\$reads_file" ]]; then
+        echo "ERROR: Could not find *_clusterReadNames.tsv in ${nphase_dir}" >&2
+        exit 1
+    fi
 
     awk -v rvm_id="${rvm_id}" 'BEGIN{OFS="\\t"} NF >= 4 {
-        \$4 = rvm_id "_" \$4
+        \$1 = rvm_id "_" \$1
         print
-    }' ${phased} > ${prefix}_phasedDataSimple.rvm_tagged.bed
+    }' \${variants_file} > ${prefix}_variants.rvm_tagged.tsv
+
+    awk -v rvm_id="${rvm_id}" 'BEGIN{OFS="\\t"} NF >= 4 {
+        \$1 = rvm_id "_" \$1
+        print
+    }' \${phased_file} > ${prefix}_phasedDataSimple.rvm_tagged.tsv
+
+    awk -v rvm_id="${rvm_id}" 'BEGIN{OFS="\\t"} NF >= 2 {
+        \$1 = rvm_id "_" \$1
+        print
+    }' \${reads_file} > ${prefix}_clusterReadNames.rvm_tagged.tsv
     """
 
     stub:
     def prefix = task.ext.prefix ?: meta.id
     def rvm_id = meta.rvm_id
     """
-    cat > ${prefix}_variants.rvm_tagged.bed <<END
-chr1	1000	1200	${rvm_id}_variant_1	0	*	1001	1201	255,0,0
+    cat > ${prefix}_variants.rvm_tagged.tsv <<END
+${rvm_id}_mergedCluster_1\tchr1\t1001\tC	
 END
 
-    cat > ${prefix}_phasedDataSimple.rvm_tagged.bed <<END
-chr1	1000	1200	${rvm_id}_mergedCluster_1	0	*	1001	1201	255,0,0
+    cat > ${prefix}_phasedDataSimple.rvm_tagged.tsv <<END
+${rvm_id}_mergedCluster_1\t1000\t1200\tchr1\t1	
+END
+
+cat > ${prefix}_clusterReadNames.rvm_tagged.tsv <<END
+${rvm_id}_mergedCluster_1\tread123456	
 END
     """
 }

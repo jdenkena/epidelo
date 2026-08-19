@@ -44,6 +44,11 @@ workflow NFCORE_EPIDELO {
     emit:
     variants = EPIDELO.out.variants
     phased   = EPIDELO.out.phased
+    reads    = EPIDELO.out.reads
+    multi_cluster_regions = EPIDELO.out.multi_cluster_regions
+    one_cluster_regions = EPIDELO.out.one_cluster_regions
+    multi_cluster_variants = EPIDELO.out.multi_cluster_variants
+    one_cluster_variants = EPIDELO.out.one_cluster_variants
     versions = EPIDELO.out.versions
 }
 /*

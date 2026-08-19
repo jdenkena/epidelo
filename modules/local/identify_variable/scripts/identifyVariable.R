@@ -128,8 +128,6 @@ suppressPackageStartupMessages({
     library("methimpute")
 })
 
-standard_core <- c(as.character(1:22), "X", "Y")
-
 has_chr_prefix <- function(x) {
     x <- as.character(x)
     x <- x[!is.na(x) & nzchar(x)]
@@ -146,7 +144,7 @@ normalize_chromosomes <- function(x, use_chr_prefix) {
     if (use_chr_prefix) paste0("chr", core) else core
 }
 
-filter_standard <- function(x, use_chr_prefix) {
+filter_standard <- function(x, use_chr_prefix, standard_core) {
     if (!standardChromosomes) {
         return(rep(TRUE, length(x)))
     }
@@ -154,10 +152,10 @@ filter_standard <- function(x, use_chr_prefix) {
     as.character(x) %in% allowed
 }
 
-normalize_granges <- function(gr, use_chr_prefix) {
+normalize_granges <- function(gr, use_chr_prefix, standard_core) {
     seqnames(gr) <- normalize_chromosomes(seqnames(gr), use_chr_prefix)
     if (standardChromosomes) {
-        gr <- gr[filter_standard(seqnames(gr), use_chr_prefix)]
+        gr <- gr[filter_standard(seqnames(gr), use_chr_prefix, standard_core)]
     }
     gr
 }
@@ -169,14 +167,25 @@ if (ncol(nano_dt) < 11L) {
     stop("The modified-bases input must contain at least 11 columns", call. = FALSE)
 }
 
-inputUsesChr <- has_chr_prefix(nano_dt$V1)
+uniqueChr <- nano_dt$V1
+uniqueGR <- GRanges(paste0(uniqueChr, ":", 1))
+standard <- standardChromosomes(uniqueGR)
+
+if ( standardChromosomes ){
+    inputUsesChr <- has_chr_prefix(standard)
+}else{
+    inputUsesChr <- has_chr_prefix(uniqueChr)
+}
+
+standard_core <- sub("^chr", "", standard, ignore.case = TRUE)
+
 message(
     "Chromosome naming detected in primary input: ",
     if (inputUsesChr) "chr1-style" else "1-style"
 )
 
 if (standardChromosomes) {
-    nano_dt <- nano_dt[filter_standard(V1, inputUsesChr)]
+    nano_dt <- nano_dt[filter_standard(V1, inputUsesChr, standard_core)]
     message("Restricting analysis to chromosomes 1-22, X and Y")
 }
 if (nrow(nano_dt) == 0L) {
@@ -207,7 +216,7 @@ if (!is.null(mix)) {
         }
         nanoM_dt[, V1 := normalize_chromosomes(V1, inputUsesChr)]
         if (standardChromosomes) {
-            nanoM_dt <- nanoM_dt[filter_standard(V1, inputUsesChr)]
+            nanoM_dt <- nanoM_dt[filter_standard(V1, inputUsesChr, standard_core)]
         }
         strand <- nanoM_dt$V6
         if(any("." %in% strand)){
@@ -239,12 +248,12 @@ if (!is.null(exclude)) {
         if (nrow(bed) == 0L) next
         bed[, seqnames := normalize_chromosomes(seqnames, inputUsesChr)]
         if (standardChromosomes) {
-            bed <- bed[filter_standard(seqnames, inputUsesChr)]
+            bed <- bed[filter_standard(seqnames, inputUsesChr, standard_core)]
         }
         bed[, start := as.integer(start)]
         bed[, end := as.integer(end)]
         if (anyNA(bed$start) || anyNA(bed$end) ||
-            any(bed$start < 1L) || any(bed$end < bed$start)) {
+            any(bed$start < 0L) || any(bed$end < bed$start)) {
             stop("Invalid BED coordinates in ", bed_file, call. = FALSE)
         }
         excluded_ranges <- c(
@@ -266,7 +275,7 @@ if (!is.null(excludeContext)) {
         cg <- extractCytosinesFromFASTA(refGenome, context = "CG")
         save(cg, file = cache_file)
     }
-    cg <- normalize_granges(cg, inputUsesChr)
+    cg <- normalize_granges(cg, inputUsesChr, standard_core)
     start(cg)[strand(cg) == "-"] <- start(cg)[strand(cg) == "-"] - 1L
     end(cg)[strand(cg) == "-"] <- end(cg)[strand(cg) == "-"] - 1L
     strand(cg) <- "*"
@@ -278,7 +287,7 @@ if (!is.null(excludeContext)) {
         context <- parts[1]
         position = as.integer(parts[2])
         context_ranges <- extractCytosinesFromFASTA(refGenome, context = context, anchor.C = position)
-        context_ranges <- normalize_granges(context_ranges, inputUsesChr)
+        context_ranges <- normalize_granges(context_ranges, inputUsesChr, standard_core)
         start(context_ranges)[strand(context_ranges) == "-"] <-
             start(context_ranges)[strand(context_ranges) == "-"] - 1L
         end(context_ranges)[strand(context_ranges) == "-"] <-
@@ -308,7 +317,7 @@ if (file.exists(maxDistFile)) {
     }
     max_dist_dt[, V1 := normalize_chromosomes(V1, inputUsesChr)]
     if (standardChromosomes) {
-        max_dist_dt <- max_dist_dt[filter_standard(V1, inputUsesChr)]
+        max_dist_dt <- max_dist_dt[filter_standard(V1, inputUsesChr, standard_core)]
     }
 }
 
@@ -319,7 +328,7 @@ if (!is.null(ROI)) {
                     col.names = c("seqnames", "start", "end"))
     roi_dt[, seqnames := normalize_chromosomes(seqnames, inputUsesChr)]
     if (standardChromosomes) {
-        roi_dt <- roi_dt[filter_standard(seqnames, inputUsesChr)]
+        roi_dt <- roi_dt[filter_standard(seqnames, inputUsesChr, standard_core)]
     }
     ROIC <- GRanges(
         seqnames = roi_dt$seqnames,

@@ -274,6 +274,15 @@
             "drop_empty_rvm_vcf": {
                 "type": "boolean",
                 "default": true
+            }, 
+            "exclude_regions": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "format": "file-path"
+                },
+                "default": [],
+                "description": "Optional BED files containing CpG positions or genomic regions to exclude when constructing RVMs."
             }
         }
     }

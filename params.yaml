@@ -1,15 +1,21 @@
 # Parameters #
 #============#
 
-input: "assets/samplesheet.csv"
-outdir: "results"
+input: "assets/samplesheet_ULS.csv"
+outdir: "/no_backup/rbeekman/jdenkena/results/epiDELO/nPhase/"
 
 # Parameters that are still pipeline-wide rather than sample-specific
 lower_quantile: 0.25
 upper_quantile: 0.75
 min_reads: 10
 min_ovl: 0.1
+min_sim: 0.01
 max_id: 0.1
+min_len: 0 
 drop_empty_rvm_vcf: true
 
-publish_mode: "copy"
+# Optional BED files containing CpG positions or genomic regions to exclude when constructing RVMs.
+exclude_regions: []
+
+publish_dir_mode: "copy"
+igenomes_ignore: true

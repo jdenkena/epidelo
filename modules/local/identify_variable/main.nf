@@ -8,7 +8,14 @@ process IDENTIFY_VARIABLE {
         'community.wave.seqera.io/library/bioconductor-methimpute_r-base_r-data.table_r-optparse:7c82a79a98012e6e' }"
     
     input:
-    tuple val(meta), path(bed), path(maxdist), path(ref), val(lower_quantile), val(upper_quantile), val(min_reads)
+    tuple val(meta), 
+          path(bed), 
+          path(maxdist), 
+          path(ref), 
+          path(exclude_regions),
+          val(lower_quantile), 
+          val(upper_quantile), 
+          val(min_reads)
 
     output:
     tuple val(meta), path('regions_variable*.bed'), path('shortreads_variable*.vcf'), emit: rvm_files
@@ -20,6 +27,9 @@ process IDENTIFY_VARIABLE {
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "variable${meta.id}"
+    def exclude_arg = exclude_regions ?
+    "--exclude ${exclude_regions.join(',')}" :
+    ''
     """
     Rscript --vanilla ${moduleDir}/scripts/identifyVariable.R \
         -i ${bed} \
@@ -30,6 +40,7 @@ process IDENTIFY_VARIABLE {
         --min-cov=${min_reads} \
         -r ${ref} \
         -n ${prefix} \
+        ${exclude_arg} \
         ${args}
     """
 

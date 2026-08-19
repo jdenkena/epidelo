@@ -42,6 +42,21 @@ workflow EPIDELO {
 
     ch_versions = channel.empty()
 
+    // Optional bed files for INDENTIFY_VARIABLE
+    def exclude_regions = params.exclude_regions ?: []
+
+    if (!(exclude_regions instanceof List)) {
+        exclude_regions = exclude_regions
+            .toString()
+            .split(',')
+            .collect { it.trim() }
+            .findAll { it }
+    }
+
+    exclude_regions = exclude_regions.collect {
+        file(it, checkIfExists: true)
+    }    
+
     // Shared optional-input channels required by current nf-core samtools/view and bedtools/intersect modules.
     ch_empty_reference  = channel.value(tuple([ id: 'no_reference'  ], [], []))
     ch_empty_qname      = channel.value(tuple([ id: 'no_qname'      ], []))
@@ -146,6 +161,7 @@ workflow EPIDELO {
                 modified_bases_bed,
                 maxdist,
                 reference,
+                exclude_regions,
                 params.lower_quantile,
                 params.upper_quantile,
                 params.min_reads,

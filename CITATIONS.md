@@ -10,13 +10,16 @@
 
 ## Pipeline tools
 
-- [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)
+- [nPhase](https://github.com/OmarOakheart/nPhase/)
 
-> Andrews, S. (2010). FastQC: A Quality Control Tool for High Throughput Sequence Data [Online].
+  > Abou Saada O, Tsouris A, Eberlein C et al. nPhase: an accurate and contiguous phasing method for polyploids. Genome Biology 22, 126 (2021). https://doi.org/10.1186/s13059-021-02342-x.
 
-- [MultiQC](https://pubmed.ncbi.nlm.nih.gov/27312411/)
+- [samtools](https://github.com/samtools/samtools)
 
-> Ewels P, Magnusson M, Lundin S, Käller M. MultiQC: summarize analysis results for multiple tools and samples in a single report. Bioinformatics. 2016 Oct 1;32(19):3047-8. doi: 10.1093/bioinformatics/btw354. Epub 2016 Jun 16. PubMed PMID: 27312411; PubMed Central PMCID: PMC5039924.
+  > Danecek P, Bonfield JK, Liddle J, Marshall J, Ohan V, Pollard MO, Whitwham A, Keane T, McCarthy SA, Davies RM, Li H, Twelve years of SAMtools and BCFtools, GigaScience, Volume 10, Issue 2, February 2021, giab008, https://doi.org/10.1093/gigascience/giab008
+
+- [bedtools]( https://github.com/arq5x/bedtools2)
+  > Quinlan AR and Hall IM, 2010. BEDTools: a flexible suite of utilities for comparing genomic features. Bioinformatics. 26, 6, pp. 841–842.
 
 ## Software packaging/containerisation tools
 

@@ -3,9 +3,12 @@ process IDENTIFY_VARIABLE {
     label 'process_medium'
     
     conda "${moduleDir}/environment.yml"
+    //container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    //    'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/d4/d48f98b2377103511854c4eaafa26d2889833e277f82705fbccb1d95f4924e1c/data':
+    //    'community.wave.seqera.io/library/bioconductor-methimpute_r-base_r-data.table_r-optparse:7c82a79a98012e6e' }"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/d4/d48f98b2377103511854c4eaafa26d2889833e277f82705fbccb1d95f4924e1c/data':
-        'community.wave.seqera.io/library/bioconductor-methimpute_r-base_r-data.table_r-optparse:7c82a79a98012e6e' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/eb/eb94e9d0513706861d5a728f853e87d2aa2fb7193db90b6530dedf5b788e45f7/data':
+        'community.wave.seqera.io/library/bioconductor-methimpute_bioconductor-genomeinfodb_r-base_r-data.table_r-optparse:f262288416de7bad' }"
     
     input:
     tuple val(meta), 

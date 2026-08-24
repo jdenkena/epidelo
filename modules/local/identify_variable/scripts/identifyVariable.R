@@ -126,6 +126,7 @@ suppressPackageStartupMessages({
     library("GenomicRanges")
     library("data.table")
     library("methimpute")
+    library("GenomeInfoDb")
 })
 
 has_chr_prefix <- function(x) {

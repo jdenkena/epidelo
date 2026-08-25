@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #SBATCH --no-requeue
-#SBATCH --mem 20G
+#SBATCH --mem 5G
 #SBATCH -p genoa64
 #SBATCH --qos pipelines
 set -e

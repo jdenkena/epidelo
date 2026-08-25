@@ -1,6 +1,6 @@
 process SPLIT_RVMS {
     tag "${meta.id}"
-    label 'process_single'
+    label 'process_small'
 
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
         'quay.io/aptible/alpine:3.3':

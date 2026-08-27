@@ -10,6 +10,8 @@ include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_REMOVE_HEADER } from '../modules/nf-cor
 include { SAMTOOLS_BAM2FQ } from '../modules/nf-core/samtools/bam2fq/main'
 include { SAMTOOLS_MERGE  } from '../modules/nf-core/samtools/merge/main'
 include { SAMTOOLS_INDEX  } from '../modules/nf-core/samtools/index/main'
+include { SAMTOOLS_FAIDX  } from '../modules/nf-core/samtools/faidx/main'
+include { BWA_INDEX       } from '../modules/nf-core/bwa/index/main'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_BAM_RVM } from '../modules/nf-core/bedtools/intersect/main'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_VCF_RVM } from '../modules/nf-core/bedtools/intersect/main'
 
@@ -211,6 +213,41 @@ workflow EPIDELO {
     }
 
     //
+    // Create reference SAMTOOLS and BWA indices
+    //
+    ch_reference = ch_samplesheet
+        .map { meta, bam, bam_index, reference, rvm_bed, variable_vcf, modified_bases_bed ->
+            reference
+        }
+        .unique()
+
+    ch_reference_meta = ch_reference.map { ref ->
+        tuple([ id: 'reference' ], ref)
+    }
+
+    SAMTOOLS_FAIDX(
+        ch_reference_meta.map { meta, ref ->
+            tuple(meta, ref, [])
+        },
+        false
+    )
+
+    BWA_INDEX(
+        ch_reference_meta
+    )
+
+    ch_reference_bundle = ch_reference_meta
+        .join(SAMTOOLS_FAIDX.out.fai)
+        .join(BWA_INDEX.out.index)
+        .map { meta, reference, fai, bwa_index ->
+            tuple(
+                reference,
+                fai,
+                bwa_index
+            )
+        }
+    
+    //
     // Split the RVM BED into one one-line BED files per RVM
     //
     SPLIT_RVMS(
@@ -362,31 +399,45 @@ workflow EPIDELO {
     //
     // Run nPhase per RVM.
     //
-    ch_rvm_reference = ch_rvm_with_sample_inputs.map {
-        rvm_meta,
-        rvm_bed,
-        bam,
-        reference,
-        variable_vcf ->
-
-            tuple(rvm_meta, reference)
-    }
+    ch_rvm_reference = ch_rvm_beds
+        .map { sample_id, rvm_meta, rvm_bed ->
+            rvm_meta
+        }
+        .combine(ch_reference_bundle)
+        .map { rvm_meta, reference, fai, bwa_index ->
+            tuple(
+                rvm_meta,
+                reference,
+                fai,
+                bwa_index
+            )
+        }
 
     ch_nphase_inputs = SAMTOOLS_VIEW_REMOVE_HEADER.out.sam
         .join(BEDTOOLS_INTERSECT_VCF_RVM.out.intersect)
         .join(SAMTOOLS_BAM2FQ.out.reads)
         .join(ch_rvm_reference)
-        .map { meta, adjusted_sam, shortreads_vcf, fastq, reference ->
-            tuple(meta, 
+        .map { meta, 
             adjusted_sam, 
-            shortreads_vcf,
+            shortreads_vcf, 
             fastq, 
             reference, 
-            params.min_ovl, 
-            params.min_sim, 
-            params.max_id,
-            params.min_len, 
-            params.drop_empty_rvm_vcf)
+            ref_fai, 
+            bwa_index ->
+
+            tuple(meta, 
+                adjusted_sam, 
+                shortreads_vcf,
+                fastq, 
+                reference, 
+                ref_fai,
+                bwa_index,
+                params.min_ovl, 
+                params.min_sim, 
+                params.max_id,
+                params.min_len, 
+                params.drop_empty_rvm_vcf
+            )
         }
 
     NPHASE_PARTIAL(

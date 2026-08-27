@@ -12,7 +12,10 @@ process NPHASE_PARTIAL {
     tuple val(meta), 
           path(adjusted_sam), 
           path(shortreads_vcf), 
-          path(fastq), path(ref), 
+          path(fastq), 
+          path(ref), 
+          path(ref_fai),
+          path(bwa_index),
           val(min_ovl), 
           val(min_sim), 
           val(max_id), 
@@ -30,6 +33,9 @@ process NPHASE_PARTIAL {
     def args = task.ext.args ?: ''
     """
     set -euo pipefail
+    
+    # make sure nphase can find the bwa index, which inside a directory
+    ln -s ${bwa_index}/* .
 
     records=\$(grep -vc '^#' ${shortreads_vcf} || true)
     drop_empty=\$(printf '%s' '${drop_empty_rvm_vcf}' | tr '[:upper:]' '[:lower:]')

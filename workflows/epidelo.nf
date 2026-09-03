@@ -147,9 +147,9 @@ workflow EPIDELO {
     ch_reference_bundle = SAMTOOLS_FAIDX.out.fa
         .join(SAMTOOLS_FAIDX.out.fai)
         .join(BWA_INDEX.out.index)
-        .map { meta, reference, ref_fai, bwa_index ->
+        .map { ref_meta, reference, ref_fai, bwa_index ->
             tuple(
-                ref_meta.ref_key
+                ref_meta.ref_key,
                 reference,
                 ref_fai,
                 bwa_index
@@ -173,7 +173,7 @@ workflow EPIDELO {
                 reference,
                 rvm_bed,
                 variable_vcf,
-                modified_bases_bed,
+                modified_bases_bed
             )
     }
 
@@ -442,17 +442,25 @@ workflow EPIDELO {
         ch_no_index_format,
     )
 
-    MATCHMETHYLATION(
-        SAMTOOLS_VIEW_BAM_TO_SAM.out.sam.map { meta, sam -> tuple(meta, sam) },
-    )
+    //
+    // Generate methylation-aware SAM
+    //
+    if (params.skip_matchmethylation) {
+        ch_methylation_sam = SAMTOOLS_VIEW_BAM_TO_SAM.out.sam
+    }else{
+        MATCHMETHYLATION(
+            SAMTOOLS_VIEW_BAM_TO_SAM.out.sam.map { meta, sam -> tuple(meta, sam) },
+        )
+        ch_methylation_sam = MATCHMETHYLATION.out.meth_sam
+    }
 
     SAMTOOLS_BAM2FQ(
-        MATCHMETHYLATION.out.meth_sam,
+        ch_methylation_sam,
         false
     )
     
     SAMTOOLS_VIEW_REMOVE_HEADER(
-        MATCHMETHYLATION.out.meth_sam.map { meta, meth_sam -> tuple(meta, meth_sam, []) },
+        ch_methylation_sam.map { meta, meth_sam -> tuple(meta, meth_sam, []) },
         ch_empty_reference,
         ch_empty_qname,
         ch_empty_bed_filter,

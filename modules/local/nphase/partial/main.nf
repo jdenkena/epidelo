@@ -34,8 +34,10 @@ process NPHASE_PARTIAL {
     """
     set -euo pipefail
     
-    # make sure nphase can find the bwa index, which inside a directory
-    ln -s ${bwa_index}/* .
+    # make sure nphase can find the bwa index, which is inside a directory
+    for index_file in ${bwa_index}/*; do
+        ln -sf "\$index_file" .
+    done
 
     records=\$(grep -vc '^#' ${shortreads_vcf} || true)
     drop_empty=\$(printf '%s' '${drop_empty_rvm_vcf}' | tr '[:upper:]' '[:lower:]')

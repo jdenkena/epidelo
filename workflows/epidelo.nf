@@ -3,6 +3,8 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+include { GUNZIP    } from '../modules/nf-core/gunzip/main'
+include { BWA_INDEX } from '../modules/nf-core/bwa/index/main'
 include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_MAXDIST       } from '../modules/nf-core/samtools/view/main'
 include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_BAM_TO_SAM    } from '../modules/nf-core/samtools/view/main'
 include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_SAM_TO_BAM    } from '../modules/nf-core/samtools/view/main'
@@ -11,7 +13,7 @@ include { SAMTOOLS_BAM2FQ } from '../modules/nf-core/samtools/bam2fq/main'
 include { SAMTOOLS_MERGE  } from '../modules/nf-core/samtools/merge/main'
 include { SAMTOOLS_INDEX  } from '../modules/nf-core/samtools/index/main'
 include { SAMTOOLS_FAIDX  } from '../modules/nf-core/samtools/faidx/main'
-include { BWA_INDEX       } from '../modules/nf-core/bwa/index/main'
+
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_BAM_RVM } from '../modules/nf-core/bedtools/intersect/main'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_VCF_RVM } from '../modules/nf-core/bedtools/intersect/main'
 
@@ -74,6 +76,85 @@ workflow EPIDELO {
             []
         )
     )
+
+    //
+    // Prepare reference genome once
+    //
+    ch_reference_sources = ch_samplesheet
+        .map {
+            meta,
+            bam,
+            bam_index,
+            reference,
+            rvm_bed,
+            variable_vcf,
+            modified_bases_bed ->
+
+            def ref_key = reference.toString()
+
+            def ref_meta = [
+                id      : reference.name
+                                .replaceFirst(/\.gz$/, '')
+                                .replaceFirst(/\.(fa|fasta)$/, ''),
+                ref_key : ref_key
+            ]
+
+            tuple(ref_meta, reference)
+        }
+        .unique { it[0].ref_key }
+
+    ch_reference_branch = ch_reference_sources.branch {
+        meta, reference ->
+
+        compressed:
+            reference.name.endsWith('.gz')
+
+        uncompressed:
+            true
+    }
+
+    GUNZIP(
+        ch_reference_branch.compressed
+    )
+
+    ch_reference_fasta = GUNZIP.out.gunzip
+        .mix(ch_reference_branch.uncompressed)
+
+    ch_uncompressed_reference_by_key = ch_reference_fasta.map {
+        ref_meta,
+        reference ->
+
+        tuple(
+            ref_meta.ref_key,
+            reference
+        )
+    }
+
+    //
+    // Create reference SAMTOOLS and BWA indices
+    //
+    SAMTOOLS_FAIDX(
+        ch_reference_fasta.map { meta, fasta ->
+            tuple(meta, fasta, [])
+        },
+        false
+    )
+
+    BWA_INDEX(
+        ch_reference_fasta
+    )
+
+    ch_reference_bundle = SAMTOOLS_FAIDX.out.fa
+        .join(SAMTOOLS_FAIDX.out.fai)
+        .join(BWA_INDEX.out.index)
+        .map { meta, reference, ref_fai, bwa_index ->
+            tuple(
+                ref_meta.ref_key
+                reference,
+                ref_fai,
+                bwa_index
+            )
+        }
 
     // Keep a sample-level context keyed by sample ID for later joins.
     ch_sample_context = ch_samplesheet.map {
@@ -151,8 +232,25 @@ workflow EPIDELO {
         rvm_bed,
         variable_vcf,
         modified_bases_bed ->
-            tuple(meta.id, modified_bases_bed, reference)
-    }
+            tuple(
+                reference.toString(),   // key = original reference
+                meta.id,
+                modified_bases_bed
+            )
+        }
+        .join(ch_uncompressed_reference_by_key)
+        .map {
+            ref_key,
+            sample_id,
+            modified_bases_bed,
+            reference ->
+
+            tuple(
+                sample_id,
+                modified_bases_bed,
+                reference
+            )
+        }
 
     ch_identify_variable_input = MAX_READ_LENGTH_FROM_SAM.out.maxdist
         .map { meta, maxdist -> tuple(meta.id, meta, maxdist) }
@@ -211,41 +309,6 @@ workflow EPIDELO {
                 rvm_bed
             )
     }
-
-    //
-    // Create reference SAMTOOLS and BWA indices
-    //
-    ch_reference = ch_samplesheet
-        .map { meta, bam, bam_index, reference, rvm_bed, variable_vcf, modified_bases_bed ->
-            reference
-        }
-        .unique()
-
-    ch_reference_meta = ch_reference.map { ref ->
-        tuple([ id: 'reference' ], ref)
-    }
-
-    SAMTOOLS_FAIDX(
-        ch_reference_meta.map { meta, ref ->
-            tuple(meta, ref, [])
-        },
-        false
-    )
-
-    BWA_INDEX(
-        ch_reference_meta
-    )
-
-    ch_reference_bundle = ch_reference_meta
-        .join(SAMTOOLS_FAIDX.out.fai)
-        .join(BWA_INDEX.out.index)
-        .map { meta, reference, fai, bwa_index ->
-            tuple(
-                reference,
-                fai,
-                bwa_index
-            )
-        }
     
     //
     // Split the RVM BED into one one-line BED files per RVM
@@ -399,16 +462,32 @@ workflow EPIDELO {
     //
     // Run nPhase per RVM.
     //
-    ch_rvm_reference = ch_rvm_beds
-        .map { sample_id, rvm_meta, rvm_bed ->
+    ch_rvm_reference_key = ch_rvm_with_sample_inputs.map {
+        rvm_meta,
+        rvm_bed,
+        bam,
+        reference,
+        variable_vcf ->
+
+        tuple(
+            reference.toString(),
             rvm_meta
-        }
-        .combine(ch_reference_bundle)
-        .map { rvm_meta, reference, fai, bwa_index ->
+        )
+    }
+
+    ch_rvm_reference = ch_rvm_reference_key
+        .join(ch_reference_bundle)
+        .map {
+            ref_key,
+            rvm_meta,
+            reference,
+            ref_fai,
+            bwa_index ->
+
             tuple(
                 rvm_meta,
                 reference,
-                fai,
+                ref_fai,
                 bwa_index
             )
         }

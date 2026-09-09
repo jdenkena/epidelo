@@ -16,25 +16,11 @@ def parse_args():
         description=usage, formatter_class=argparse.RawDescriptionHelpFormatter
     )
 
-    parser.add_argument("--phasedPath", type=str,
-                        help="Path to where results from phasing are located", default = "./")
-    parser.add_argument("--phasedID", type=str,
-                        help="Prefix to files containing phasing results (\"*_phasedDataSimple.tsv\" and \"*clusterReadNames.tsv\").",
-                        default = "")
-    parser.add_argument("--sampleName", type=str,
-        help="Sample Name parameter from nPhase", default = "sample")
+    parser.add_argument("--clusterReadNames", type=str,
+        help="Full path to and file name of clusterReadName assignent from nPhase")
 
-    parser.add_argument("--minOvl", type=float,
-        help="Minimal Overlap parameter from nPhase", default = 0.1)
-
-    parser.add_argument("--maxID", type=float,
-        help="MaxID parameter from nPhase", default = 0.1)
-
-    parser.add_argument("--minSim", type=float,
-        help="minimal Similarity parameter from nPhase", default = 0.01)
-
-    parser.add_argument("--minLen", type=float,
-        help="minimal Length parameter from nPhase", default = 0)
+    parser.add_argument("--phasedDataSimple", type=str,
+        help="Full path to and file name of phasedDataSimple assignent from nPhase")
 
     parser.add_argument("--pathToSam", type=str,
         help="Full path to and file name of sam file")
@@ -46,23 +32,41 @@ def parse_args():
 
     return args
 
+def split_rvm_cluster(cluster):
+    if "_mergedCluster_" in cluster:
+        rvm, cluster_local = cluster.split("_mergedCluster_", 1)
+        cluster_local = "mergedCluster_" + cluster_local
+    elif "_cluster" in cluster:
+        rvm, cluster_local = cluster.split("_cluster", 1)
+        cluster_local = "cluster" + cluster_local
+    else:
+        raise ValueError(f"Cannot parse RVM-prefixed cluster name: {cluster}")
 
-def tagByCluster(phasedPath, phasedID, sampleName, minOvl, maxID, minSim, minLen, pathToSam, pathToSamTagged):
+    return rvm, cluster_local
+
+def tagByCluster(clusterNamesPath, phasedSimplePath, pathToSam, pathToSamTagged):
     print("Start Clustertagging ...")
-    if phasedID == "":
-        phasedID = sampleName + "_" + f"{minOvl:g}_{minSim:g}_{maxID:g}_{minLen:g}"
     
     ## read table of cluster assignments per read
-    clusterNamesPath = phasedPath + "/" + phasedID + "_clusterReadNames.tsv"
     clusterNames = pd.read_table(clusterNamesPath, sep="\t", header = None, names = ["cluster", "read"])
     clusterNames = clusterNames.drop_duplicates()
-    # remove reads assgined to more than one cluster completely
-    clusterNames = clusterNames.drop_duplicates(subset=["read"], keep=False)
-    clusters = clusterNames.drop_duplicates(subset=["cluster"])
-    clusters = clusters[["cluster"]]
+
+    # extract rvm and local clustername
+    clusterNames[["rvm", "cluster_local"]] = clusterNames["cluster"].apply(
+        lambda x: pd.Series(split_rvm_cluster(x))
+    )   
+
+    # number of distinct clusters assigned to a read within each RVM
+    n_clusters = (
+        clusterNames
+        .groupby(["read", "rvm"])["cluster"]
+        .transform("nunique")
+    )
+
+    # discard only ambiguous assignments WITHIN an RVM
+    clusterNames = clusterNames[n_clusters == 1]
 
     # read table of phased cluster and their genomic coordinates
-    phasedSimplePath = phasedPath + phasedID + "_phasedDataSimple.tsv"
     phasedSimple = pd.read_table(phasedSimplePath, sep = "\t", header = None, names = ["cluster", "start", "end", "chr", "idx"])
     
     ## reduce to one region per cluster
@@ -132,20 +136,26 @@ def tagByCluster(phasedPath, phasedID, sampleName, minOvl, maxID, minSim, minLen
                 continue
             if linesam.split("\t")[0] in clusterNames.values:
                 r = linesam.split("\t")[0]
-                # add haplotag to the read
-                c = clusterNames.loc[clusterNames[clusterNames["read"] == r].index, "cluster"].tolist()[0]
-                p = phasedSimple[phasedSimple["cluster"] == c]
-                super_idx = p["super_idx"].tolist()[0]
-                super = p["super"].tolist()[0]
-                if "merged" in c:
-                    id = c.split("_")[1]
+
+                assignments = clusterNames[clusterNames["read"] == r]
+                if len(assignments) == 0:
+                    samTagged.write(linesam)
                 else:
-                    id = c.split("cluster")[1]
-                line = linesam[:-1] + "\t" + "MC:i:" + str(super_idx)
-                line = line + "\t" + "CI:i:" + str(id)
-                line = line + "\t" + "PS:i:" + str(super) + str(super_idx)
-                line = line + "\n"
-                samTagged.write(line)
+                    for _, assignment in assignments.iterrows():
+                        c = assignment["cluster"]
+                        cluster_local = assignment["cluster_local"]
+
+                        # determine MC / CI / PS for this cluster
+                        p = phasedSimple[phasedSimple["cluster"] == c]
+                        super_idx = p["super_idx"].tolist()[0]
+                        super = p["super"].tolist()[0]
+                        cluster_id = cluster_local
+                        line = linesam.rstrip("\n")
+                        line += "\tMC:i:" + str(super_idx)
+                        line += "\tCI:i:" + str(cluster_id)
+                        line += "\tPS:i:" + str(super) + str(super_idx)
+                        line += "\n"
+                        samTagged.write(line)    
             else:
                 samTagged.write(linesam)
 
@@ -162,17 +172,12 @@ def main():
     """
     args = parse_args()
 
-    phasedPath = args.phasedPath
-    phasedID = args.phasedID
-    sampleName = args.sampleName
-    minOvl = args.minOvl
-    maxID = args.maxID
-    minSim = args.minSim
-    minLen = args.minLen
+    clusterNamesPath = args.clusterReadNames
+    phasedSimplePath = args.phasedDataSimple
     pathToSam = args.pathToSam
     pathToSamTagged = args.pathToSamTagged
 	
-    tagByCluster(phasedPath, phasedID, sampleName, minOvl, maxID, minSim, minLen, pathToSam, pathToSamTagged)
+    tagByCluster(clusterNamesPath, phasedSimplePath, pathToSam, pathToSamTagged)
     
 
 if __name__ == "__main__":

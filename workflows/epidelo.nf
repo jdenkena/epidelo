@@ -6,15 +6,14 @@
 include { GUNZIP    } from '../modules/nf-core/gunzip/main'
 include { BWA_INDEX } from '../modules/nf-core/bwa/index/main'
 include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_MAXDIST       } from '../modules/nf-core/samtools/view/main'
-include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_BAM_TO_SAM    } from '../modules/nf-core/samtools/view/main'
+include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_ALL_RVMS      } from '../modules/nf-core/samtools/view/main'
+include { SAMTOOLS_SORT                                } from '../modules/nf-core/samtools/sort/main'
+include { SAMTOOLS_INDEX as SAMTOOLS_INDEX_MATCHED     } from '../modules/nf-core/samtools/index/main'
+include { SAMTOOLS_VIEW as SAMTOOLS_EXTRACT_RVM      } from '../modules/nf-core/samtools/view/main'
 include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_SAM_TO_BAM    } from '../modules/nf-core/samtools/view/main'
-include { SAMTOOLS_VIEW as SAMTOOLS_VIEW_REMOVE_HEADER } from '../modules/nf-core/samtools/view/main'
-include { SAMTOOLS_BAM2FQ } from '../modules/nf-core/samtools/bam2fq/main'
-include { SAMTOOLS_MERGE  } from '../modules/nf-core/samtools/merge/main'
 include { SAMTOOLS_INDEX  } from '../modules/nf-core/samtools/index/main'
 include { SAMTOOLS_FAIDX  } from '../modules/nf-core/samtools/faidx/main'
 
-include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_BAM_RVM } from '../modules/nf-core/bedtools/intersect/main'
 include { BEDTOOLS_INTERSECT as BEDTOOLS_INTERSECT_VCF_RVM } from '../modules/nf-core/bedtools/intersect/main'
 
 include { MAX_READ_LENGTH_FROM_SAM } from '../modules/local/max_read_length_from_sam/main'
@@ -144,12 +143,34 @@ workflow EPIDELO {
         ch_reference_fasta
     )
 
-    ch_reference_bundle = SAMTOOLS_FAIDX.out.fa
-        .join(SAMTOOLS_FAIDX.out.fai)
-        .join(BWA_INDEX.out.index)
-        .map { ref_meta, reference, ref_fai, bwa_index ->
+    ch_reference_fasta_by_key = ch_reference_fasta.map { ref_meta, reference ->
+        tuple(
+            ref_meta.ref_key,
+            ref_meta,
+            reference
+        )
+    }
+
+    ch_reference_fai_by_key = SAMTOOLS_FAIDX.out.fai.map { ref_meta, ref_fai ->
+        tuple(
+            ref_meta.ref_key,
+            ref_fai
+        )
+    }
+
+    ch_bwa_index_by_key = BWA_INDEX.out.index.map { ref_meta, bwa_index ->
+        tuple(
+            ref_meta.ref_key,
+            bwa_index
+        )
+    }
+
+    ch_reference_bundle = ch_reference_fasta_by_key
+        .join(ch_reference_fai_by_key)
+        .join(ch_bwa_index_by_key)
+        .map { ref_key, ref_meta, reference, ref_fai, bwa_index ->
             tuple(
-                ref_meta.ref_key,
+                ref_key,
                 reference,
                 ref_fai,
                 bwa_index
@@ -311,6 +332,101 @@ workflow EPIDELO {
     }
     
     //
+    // Extract all reads overlapping any RVM from bam file
+    //
+    ch_bam_all_rvms = ch_samplesheet.map {
+        meta,
+        bam,
+        bam_index,
+        reference,
+        rvm_bed,
+        variable_vcf,
+        modified_bases_bed ->
+
+        tuple(
+            meta,
+            bam,
+            bam_index
+        )
+    }
+
+    ch_all_rvm_bed = ch_rvm_source.map {
+        sample_id,
+        meta,
+        rvm_bed,
+        variable_vcf ->
+
+        tuple(
+            meta,
+            rvm_bed
+        )
+    }
+
+    SAMTOOLS_VIEW_ALL_RVMS(
+        ch_bam_all_rvms,
+        ch_empty_reference,
+        ch_empty_qname,
+        ch_all_rvm_bed,
+        ch_no_index_format
+    )
+
+    //
+    // Generate methylation-aware SAM
+    //
+    if (params.skip_matchmethylation) {
+
+        ch_methylation_sam = SAMTOOLS_VIEW_ALL_RVMS.out.sam
+
+    }else{
+
+        MATCHMETHYLATION(
+            SAMTOOLS_VIEW_ALL_RVMS.out.sam
+        )
+
+        ch_methylation_sam = MATCHMETHYLATION.out.meth_sam
+    }
+
+    //
+    // Sort and convert to bam file
+    //
+    SAMTOOLS_SORT(
+        ch_methylation_sam,
+        ch_empty_reference,
+        ch_no_index_format
+    )
+
+    SAMTOOLS_INDEX_MATCHED(
+        SAMTOOLS_SORT.out.bam
+    )
+
+    //
+    // Bundle bam and bam.bai by sample
+    //
+    ch_matched_bam_by_sample = SAMTOOLS_SORT.out.bam.map {
+        meta,
+        bam ->
+
+        tuple(
+            meta.id,
+            meta,
+            bam
+        )
+    }
+
+    ch_matched_bai_by_sample = SAMTOOLS_INDEX_MATCHED.out.index.map {
+        meta,
+        bai ->
+
+        tuple(
+            meta.id,
+            bai
+        )
+    }
+
+    ch_matched_bam_bundle = ch_matched_bam_by_sample
+        .join(ch_matched_bai_by_sample)    
+
+    //
     // Split the RVM BED into one one-line BED files per RVM
     //
     SPLIT_RVMS(
@@ -396,21 +512,38 @@ workflow EPIDELO {
     }
 
     //
-    // Extract long reads from the Nanopore BAM for each RVM
+    // Extract long reads from the matched, sorted BAM for each RVM
     //
-    ch_bam_rvm_intersect_input = ch_rvm_with_sample_inputs.map {
-        rvm_meta,
-        rvm_bed,
-        bam,
-        reference,
-        variable_vcf ->
+    ch_rvm_extract_inputs = ch_rvm_beds
+        .combine(ch_matched_bam_bundle, by: 0)
+        .multiMap {
+            sample_id,
+            rvm_meta,
+            rvm_bed,
+            sample_meta,
+            matched_bam,
+            matched_bai ->
 
-            tuple(rvm_meta, bam, rvm_bed)
-    }
+            bam:
+                tuple(
+                    rvm_meta,
+                    matched_bam,
+                    matched_bai
+                )
 
-    BEDTOOLS_INTERSECT_BAM_RVM(
-        ch_bam_rvm_intersect_input,
-        ch_empty_chromsizes,
+            bed:
+                tuple(
+                    rvm_meta,
+                    rvm_bed
+                )
+        }
+        
+    SAMTOOLS_EXTRACT_RVM(
+        ch_rvm_extract_inputs.bam,
+        ch_empty_reference,
+        ch_empty_qname,
+        ch_rvm_extract_inputs.bed,
+        ch_no_index_format
     )
 
     //
@@ -432,42 +565,6 @@ workflow EPIDELO {
     )
 
     //
-    // Convert per-RVM BAM to SAM, inject / match methylation calls, then remove the SAM header.
-    //
-    SAMTOOLS_VIEW_BAM_TO_SAM(
-        BEDTOOLS_INTERSECT_BAM_RVM.out.intersect.map { meta, rvm_bam -> tuple(meta, rvm_bam, []) },
-        ch_empty_reference,
-        ch_empty_qname,
-        ch_empty_bed_filter,
-        ch_no_index_format,
-    )
-
-    //
-    // Generate methylation-aware SAM
-    //
-    if (params.skip_matchmethylation) {
-        ch_methylation_sam = SAMTOOLS_VIEW_BAM_TO_SAM.out.sam
-    }else{
-        MATCHMETHYLATION(
-            SAMTOOLS_VIEW_BAM_TO_SAM.out.sam.map { meta, sam -> tuple(meta, sam) },
-        )
-        ch_methylation_sam = MATCHMETHYLATION.out.meth_sam
-    }
-
-    SAMTOOLS_BAM2FQ(
-        ch_methylation_sam,
-        false
-    )
-    
-    SAMTOOLS_VIEW_REMOVE_HEADER(
-        ch_methylation_sam.map { meta, meth_sam -> tuple(meta, meth_sam, []) },
-        ch_empty_reference,
-        ch_empty_qname,
-        ch_empty_bed_filter,
-        ch_no_index_format,
-    )
-
-    //
     // Run nPhase per RVM.
     //
     ch_rvm_reference_key = ch_rvm_with_sample_inputs.map {
@@ -484,7 +581,7 @@ workflow EPIDELO {
     }
 
     ch_rvm_reference = ch_rvm_reference_key
-        .join(ch_reference_bundle)
+        .combine(ch_reference_bundle, by: 0)
         .map {
             ref_key,
             rvm_meta,
@@ -500,22 +597,19 @@ workflow EPIDELO {
             )
         }
 
-    ch_nphase_inputs = SAMTOOLS_VIEW_REMOVE_HEADER.out.sam
+    ch_nphase_inputs = SAMTOOLS_EXTRACT_RVM.out.bam
         .join(BEDTOOLS_INTERSECT_VCF_RVM.out.intersect)
-        .join(SAMTOOLS_BAM2FQ.out.reads)
         .join(ch_rvm_reference)
         .map { meta, 
-            adjusted_sam, 
+            rvm_bam, 
             shortreads_vcf, 
-            fastq, 
             reference, 
             ref_fai, 
             bwa_index ->
 
             tuple(meta, 
-                adjusted_sam, 
+                rvm_bam, 
                 shortreads_vcf,
-                fastq, 
                 reference, 
                 ref_fai,
                 bwa_index,
@@ -531,62 +625,6 @@ workflow EPIDELO {
         ch_nphase_inputs,
     )
 
-    //
-    // Run custom post-processing scripts, each as a local module.
-    //
-    CLUSTER_TAG(
-        NPHASE_PARTIAL.out.nphase_dir
-            .join(MATCHMETHYLATION.out.meth_sam)
-            .map { meta, nphase_dir, meth_sam ->
-                tuple(meta, nphase_dir, meth_sam, params.min_ovl, params.min_sim, params.max_id, params.min_len)
-            },
-    )
-
-    SAMTOOLS_VIEW_SAM_TO_BAM(
-        CLUSTER_TAG.out.tagged_sam
-            .map { meta, tagged_sam ->
-                tuple(meta, tagged_sam, [])
-            },
-        ch_empty_reference,
-        ch_empty_qname,
-        ch_empty_bed_filter,
-        ch_no_index_format,
-    )
-
-
-    //
-    // Gather tagged BAMs per sample
-    //
-    ch_bams_by_sample = SAMTOOLS_VIEW_SAM_TO_BAM.out.bam
-        .map { meta, bam ->
-            tuple(meta.sample_id, bam)
-        }
-        .groupTuple()
-        .map { sample_id, bams ->
-            def sample_meta = [
-                id        : sample_id,
-                sample_id : sample_id
-            ]
-
-            tuple(
-                sample_meta,
-                bams,
-                []
-            )
-        }
-
-    //
-    // Merge all RVM BAMs for each sample
-    //
-    SAMTOOLS_MERGE(
-        ch_bams_by_sample,
-        ch_empty_merge_reference
-    )
-
-    SAMTOOLS_INDEX(
-        SAMTOOLS_MERGE.out.bam
-    )
-    
     //
     // Tag nPhase TSV files with RVM ID
     //
@@ -642,6 +680,62 @@ workflow EPIDELO {
 
     GATHER_TAGGED_TABLES(
         ch_tables_by_sample,
+    )
+
+    //
+    // Tag reads by methylation clusters
+    //
+    ch_cluster_tables_by_sample = GATHER_TAGGED_TABLES.out.tables
+        .map { meta, variants, phased, reads ->
+            tuple(
+                meta.id,
+                meta,
+                phased,
+                reads
+            )
+        }
+
+    ch_meth_sam_by_sample = ch_methylation_sam
+        .map { meta, meth_sam ->
+            tuple(meta.id, meth_sam)
+        }
+    
+    ch_cluster_tag_input = ch_cluster_tables_by_sample
+        .join(ch_meth_sam_by_sample)
+        .map { sample_id, meta, phased, reads, meth_sam ->
+
+            tuple(
+                meta,
+                phased,
+                reads,
+                meth_sam,
+                params.min_ovl,
+                params.min_sim,
+                params.max_id,
+                params.min_len
+            )
+        }    
+
+    CLUSTER_TAG(
+        ch_cluster_tag_input
+    )
+
+    //
+    // Convert final tagged SAM to BAM and index
+    //
+    SAMTOOLS_VIEW_SAM_TO_BAM(
+        CLUSTER_TAG.out.tagged_sam
+            .map { meta, tagged_sam ->
+                tuple(meta, tagged_sam, [])
+            },
+        ch_empty_reference,
+        ch_empty_qname,
+        ch_empty_bed_filter,
+        ch_no_index_format,
+    )
+
+    SAMTOOLS_INDEX(
+        SAMTOOLS_VIEW_SAM_TO_BAM.out.bam
     )
 
     //
@@ -747,6 +841,8 @@ workflow EPIDELO {
     variants = ch_gathered_variants
     phased   = ch_gathered_phased
     reads    = ch_gathered_reads
+    tagged_bam = SAMTOOLS_VIEW_SAM_TO_BAM.out.bam
+    tagged_bai = SAMTOOLS_INDEX.out.index
     multi_cluster_regions = SUMMARIZE_METHYLATION_CLUSTERS.out.multi_regions
     one_cluster_regions = SUMMARIZE_METHYLATION_CLUSTERS.out.one_regions
     multi_cluster_variants = SUMMARIZE_METHYLATION_CLUSTERS.out.multi_variants

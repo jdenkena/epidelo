@@ -10,9 +10,8 @@ process NPHASE_PARTIAL {
 
     input:
     tuple val(meta), 
-          path(adjusted_sam), 
+          path(rvm_bam), 
           path(shortreads_vcf), 
-          path(fastq), 
           path(ref), 
           path(ref_fai),
           path(bwa_index),
@@ -50,8 +49,11 @@ process NPHASE_PARTIAL {
     mkdir -p ${meta.id}/Mapped/longReads \
              ${meta.id}/VariantCalls/shortReads \
              ${meta.id}/Phased
-    cp ${adjusted_sam} ${meta.id}/Mapped/longReads/${meta.id}_adjusted.sam
+             
     cp ${shortreads_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.SNPs.vcf
+
+    samtools view ${rvm_bam} > ${meta.id}/Mapped/longReads/${meta.id}_adjusted.sam
+    samtools bam2fq -@ ${task.cpus} ${rvm_bam} > ${meta.id}.fastq
 
     nphase partial \
         --minOvl ${min_ovl} \
@@ -61,7 +63,7 @@ process NPHASE_PARTIAL {
         --sampleName ${meta.id} \
         --reference ${ref} \
         --output . \
-        --longReads ${fastq} \
+        --longReads ${meta.id}.fastq \
         --mappedLongReads ${meta.id}/Mapped/longReads/${meta.id}_adjusted.sam \
         --vcf ${meta.id}/VariantCalls/shortReads/${meta.id}.SNPs.vcf \
         ${args}
@@ -71,7 +73,7 @@ process NPHASE_PARTIAL {
     """
     set -euo pipefail
     mkdir -p ${meta.id}/Mapped/longReads ${meta.id}/VariantCalls/shortReads ${meta.id}/Phased
-    cp ${adjusted_sam} ${meta.id}/Mapped/longReads/${meta.id}_adjusted.sam
+    touch ${meta.id}/Mapped/longReads/${meta.id}_adjusted.sam
     cp ${shortreads_vcf} ${meta.id}/VariantCalls/shortReads/${meta.id}.SNPs.vcf
     cat > ${meta.id}/Phased/${meta.id}_${min_ovl}_0.01_${max_id}_0_variants.tsv <<'TSV'
 variant_id	value

@@ -283,6 +283,11 @@
                 },
                 "default": [],
                 "description": "Optional BED files containing CpG positions or genomic regions to exclude when constructing RVMs."
+            }, 
+            "skip_matchmethylation": {
+                "type": "boolean", 
+                "default": false, 
+                "description": "Skip MATCHMETHYLATION for data with enzymatic or bisulfite conversion"
             }
         }
     }

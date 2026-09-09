@@ -45,6 +45,8 @@ workflow NFCORE_EPIDELO {
     variants = EPIDELO.out.variants
     phased   = EPIDELO.out.phased
     reads    = EPIDELO.out.reads
+    tagged_bam = EPIDELO.out.tagged_bam
+    tagged_bai = EPIDELO.out.tagged_bai
     multi_cluster_regions = EPIDELO.out.multi_cluster_regions
     one_cluster_regions = EPIDELO.out.one_cluster_regions
     multi_cluster_variants = EPIDELO.out.multi_cluster_variants

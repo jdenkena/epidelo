@@ -1,6 +1,6 @@
 process CLUSTER_TAG {
     tag "${meta.id}"
-    label 'process_small'
+    label 'process_single'
 
      // TODO nf-core: See section in main README for further information regarding finding and adding container addresses to the section below.
     conda "${moduleDir}/environment.yml"
@@ -9,7 +9,7 @@ process CLUSTER_TAG {
         'community.wave.seqera.io/library/pandas_python:9187dc69412d7b13' }"
 
     input:
-    tuple val(meta), path(nphase_dir), path(methylation_sam), val(min_ovl), val(min_sim), val(max_id), val(min_len)
+    tuple val(meta), path(phasedDataSimple), path(clusterReadNames), path(methylation_sam), val(min_ovl), val(min_sim), val(max_id), val(min_len)
 
     output:
     tuple val(meta), path("${meta.id}*.sam"), emit: tagged_sam
@@ -20,16 +20,13 @@ process CLUSTER_TAG {
 
     script:
     def args = task.ext.args ?: ''
-    def prefix = task.ext.prefix ?: meta.id
+    def prefix = "${meta.id}_allRVM_${min_ovl}_${min_sim}_${max_id}_${min_len}"
     """
     python ${moduleDir}/scripts/clusterTag.py \\
-        --phasedPath ${nphase_dir}/Phased/ \\
-        --minOvl ${min_ovl} \\
-        --minSim ${min_sim} \\
-        --maxID ${max_id} \\
-        --minLen ${min_len} \\
-        --sampleName ${prefix} \\
+        --clusterReadNames ${clusterReadNames} \\
+        --phasedDataSimple ${phasedDataSimple} \\
         --pathToSam ${methylation_sam} \\
+        --pathToSamTagged ${prefix}.sam \\
         ${args}
 
     """

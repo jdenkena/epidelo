@@ -23,40 +23,37 @@
 
 **nf-core/epidelo** is a bioinformatics pipeline that ...
 
-<!-- TODO nf-core:
-   Complete this sentence with a 2-3 sentence summary of what types of data the pipeline ingests, a brief overview of the
-   major pipeline sections and the types of output it produces. You're giving an overview to someone new
-   to nf-core here, in 15-20 seconds. For an example, see https://github.com/nf-core/rnaseq/blob/master/README.md#introduction
--->
+epiDELO is a Nextflow pipeline for processing long-read DNA methylation data across regions of variable methylation (RVMs), including RVM identification or use of precomputed regions, extraction of overlapping reads and variants, methylation-aware read processing, nPhase clustering, and downstream aggregation of per-RVM results.
 
-<!-- TODO nf-core: Include a figure that guides the user through the major workflow steps. Many nf-core
-     workflows use the "tube map" design for that. See https://nf-co.re/docs/guidelines/graphic_design/workflow_diagrams#examples for examples.   -->
-<!-- TODO nf-core: Fill in short bullet-pointed list of the default steps in the pipeline -->1. Read QC ([`FastQC`](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/))2. Present QC for raw reads ([`MultiQC`](http://multiqc.info/))
+## Requirements
 
-## Usage
+The pipeline is designed to run with Nextflow on the CRG cluster using the `newcrg` profile and SLURM.
 
-> [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/usage/installation) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/usage/introduction#how-to-run-a-pipeline) with `-profile test` before running the workflow on actual data.
+Before running, make sure that:
 
-<!-- TODO nf-core: Describe the minimum required steps to execute the pipeline, e.g. how to prepare samplesheets.
-     Explain what rows and columns represent. For instance (please edit as appropriate):
+- Nextflow is available.
+- The required containers and software dependencies are accessible.
+- `params.yaml` has been configured for the samples and analysis parameters.
+- The requested work directory exists or can be created.
+- The command is launched from inside the cloned Git repository.
+  
+## Running the pipeline
 
-First, prepare a samplesheet with your input data that looks as follows:
+From inside the Git repository, submit the pipeline through SLURM with:
 
-`samplesheet.csv`:
-
-```csv
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
+```bash
+sbatch launch_nf.sh nextflow run main.nf -resume -profile newcrg -w WORKDIRECTORY -params-file params.yaml -ansi-log false
 ```
 
-Each row represents a fastq file (single-end) or a pair of fastq files (paired end).
+Replace `WORKDIRECTORY` with the directory that Nextflow should use for intermediate work files.
 
--->
+For example:
 
-Now, you can run the pipeline using:
+```bash
+sbatch launch_nf.sh nextflow run main.nf -resume -profile newcrg -w /nfs/scratch01/rbeekman/USER/work/epiDELO -params-file params.yaml -ansi-log false
+```
 
-<!-- TODO nf-core: update the following command to include all required parameters for a minimal example -->
+or: 
 
 ```bash
 nextflow run nf-core/epidelo \
@@ -65,16 +62,101 @@ nextflow run nf-core/epidelo \
    --outdir <OUTDIR>
 ```
 
-> [!WARNING]
-> Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).
+### Important options
 
-For more details and further functionality, please refer to the [usage documentation](https://nf-co.re/epidelo/usage) and the [parameter documentation](https://nf-co.re/epidelo/parameters).
+- `-resume` reuses successfully completed tasks from the selected Nextflow session when their cache is still available.
+- `-profile newcrg` activates the CRG-specific execution configuration.
+- `-w WORKDIRECTORY` specifies the Nextflow work directory. This directory can become large, particularly for long-read analyses.
+- `-params-file params.yaml` loads analysis parameters from `params.yaml`.
+- `-ansi-log false` disables the interactive ANSI terminal display, which is preferable when running through SLURM.
 
-## Pipeline output
 
-To see the results of an example test run with a full size dataset refer to the [results](https://nf-co.re/epidelo/results) tab on the nf-core website pipeline page.
-For more details about the output files and reports, please refer to the
-[output documentation](https://nf-co.re/epidelo/output).
+
+## Configuration
+
+Analysis parameters should be defined in:
+
+```text
+params.yaml
+```
+
+Pipeline- and cluster-level configuration is defined through the Nextflow configuration files included in the repository, including the `newcrg` profile and process-specific resource settings.
+
+Resource requirements for individual modules can be overridden in `conf/modules.config`.
+
+## RVM input
+
+epiDELO supports either:
+
+1. calculation of RVMs from the supplied methylation data, or
+2. use of precomputed RVM BED and variable-position VCF files.
+
+The selected mode is controlled through the sample metadata and pipeline parameters.
+
+## Reference genome preparation
+
+The reference genome is normalized to an uncompressed FASTA before downstream use. The pipeline then creates the required `samtools faidx` and BWA indexes once and reuses them across RVM-level nPhase jobs.
+
+This avoids rebuilding large reference indexes independently for every RVM.
+
+## Long-read processing
+
+For each sample, the pipeline:
+
+1. obtains the RVM definitions;
+2. extracts reads overlapping the complete set of RVMs;
+3. optionally runs `MATCHMETHYLATION`;
+4. sorts and indexes the resulting methylation-aware BAM;
+5. extracts reads for individual RVMs;
+6. extracts the corresponding variable positions from the VCF;
+7. runs nPhase independently for each RVM;
+8. tags and gathers the per-RVM nPhase tables;
+9. creates sample-level summary outputs and cluster-tagged alignment files for visualization.
+
+For enzymatically converted data where the read sequence already represents the methylation state, `MATCHMETHYLATION` can be skipped using the corresponding pipeline parameter.
+
+## Output naming
+
+Sample-level outputs generated from the combined RVM analysis use the nPhase parameters in their filenames, for example:
+
+```text
+MCL_allRVM_0.1_0.01_0.1_0.*
+```
+
+where the values correspond to the configured nPhase parameters.
+
+## Resuming a run
+
+If a run stops or a process fails, fix the underlying issue and rerun the same command with:
+
+```bash
+-resume
+```
+
+Nextflow will reuse cached tasks when their inputs, process definition, execution context, and cached work files are compatible.
+
+Do not delete the Nextflow work directory if you intend to resume the run.
+
+## Logs and troubleshooting
+
+Useful files include:
+
+```text
+.nextflow.log
+execution_trace.txt
+```
+
+When a process fails, inspect its Nextflow work directory and in particular:
+
+```text
+.command.sh
+.command.out
+.command.err
+.command.log
+```
+
+For SLURM resource failures, `sacct` can be used to inspect requested memory, peak memory usage, runtime, and exit status.
+
 
 ## Credits
 

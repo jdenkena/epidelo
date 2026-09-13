@@ -164,7 +164,7 @@ nf-core/epidelo was originally written by Johanna Denkena.
 
 We thank the following people for their extensive assistance in the development of this pipeline:
 
-<!-- TODO nf-core: If applicable, make list of people who have also contributed -->
+Leone Albinati and Maria Colomé-Tatché
 
 ## Contributions and Support
 

@@ -1,8 +1,9 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/nf-core-epidelo_logo_dark.png">
-    <img alt="nf-core/epidelo" src="docs/images/nf-core-epidelo_logo_light.png">
+    <img alt="nf-core/epidelo" src="docs/images/nf-core-epidelo_logo_light.png" width="68%">
   </picture>
+  <img alt="tidy" src="docs/images/Tidy.PNG" width="30%" align="right">
 </h1>
 
 [![Open in GitHub Codespaces](https://img.shields.io/badge/Open_In_GitHub_Codespaces-black?labelColor=grey&logo=github)](https://github.com/codespaces/new/nf-core/epidelo)

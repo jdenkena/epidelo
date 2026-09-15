@@ -1,7 +1,7 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/nf-core-epidelo_logo_dark.png">
-    <img alt="nf-core/epidelo" src="docs/images/nf-core-epidelo_logo_light.png" width="68%">
+    <img alt="nf-core/epidelo" src="docs/images/nf-core-epidelo_logo_light.png" width="60%">
   </picture>
   <img alt="tidy" src="docs/images/Tidy.PNG" width="30%" align="right">
 </h1>

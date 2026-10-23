@@ -11,7 +11,7 @@ Encoding:
     unmethylated cytosine             -> C
     uncertain cytosine                -> N
     A/G/T and non-target bases         -> A
-    CpG context cytosine               -> A  # preserved from original script logic
+    GpC context cytosine               -> A  # preserved from original script logic
 
 Supported tags:
     MM:Z / Mm:Z
@@ -393,7 +393,7 @@ def encode_sequence(
 
     Preserves original script's encoding style:
         A/G/T -> A
-        C in CpG context -> A
+        C in GpC context -> A
         high-confidence C+m or C+h -> T
         uncertain C+m or C+h -> N
         otherwise -> C

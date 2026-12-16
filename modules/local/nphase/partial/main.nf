@@ -6,7 +6,7 @@ process NPHASE_PARTIAL {
     //container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
     //    'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/01/01423e6fa814109845161edd870f35b3a0ac66caa9525ed1d46e4e3c763c25a4/data':
     //    'community.wave.seqera.io/library/bwa_gatk4_ngmlr_samtools_pruned:08bb91f0c94e59a6' }"
-    container '/no_backup/rbeekman/software/container/nPhase/fixed/nphase_fixed.sif'
+    container 'oras://ghcr.io/jdenkena/nphase:bugfix-1'
 
     input:
     tuple val(meta), 

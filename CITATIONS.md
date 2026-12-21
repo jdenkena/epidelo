@@ -14,12 +14,18 @@
 
   > Abou Saada O, Tsouris A, Eberlein C et al. nPhase: an accurate and contiguous phasing method for polyploids. Genome Biology 22, 126 (2021). https://doi.org/10.1186/s13059-021-02342-x.
 
+- [bwa](https://https://github.com/lh3/bwa)
+
+  > Li H and Durbin R (2009) Fast and accurate short read alignment with Burrows-Wheeler transform. Bioinformatics, 25, 1754-1760. doi: 10.1093/bioinformatics/btp324
+  
 - [samtools](https://github.com/samtools/samtools)
 
   > Danecek P, Bonfield JK, Liddle J, Marshall J, Ohan V, Pollard MO, Whitwham A, Keane T, McCarthy SA, Davies RM, Li H, Twelve years of SAMtools and BCFtools, GigaScience, Volume 10, Issue 2, February 2021, giab008, https://doi.org/10.1093/gigascience/giab008
 
-- [bedtools]( https://github.com/arq5x/bedtools2)
+- [bedtools](https://github.com/arq5x/bedtools2)
   > Quinlan AR and Hall IM, 2010. BEDTools: a flexible suite of utilities for comparing genomic features. Bioinformatics. 26, 6, pp. 841–842.
+
+- [gunzip](https://gnu.org/software/gzip/)
 
 ## Software packaging/containerisation tools
 

@@ -11,7 +11,7 @@ Encoding:
     unmethylated cytosine             -> C
     uncertain cytosine                -> N
     A/G/T and non-target bases         -> A
-    GpC context cytosine               -> A  # preserved from original script logic
+    GpC context cytosine               -> A  # only in case of SMF data 
 
 Supported tags:
     MM:Z / Mm:Z
@@ -391,9 +391,8 @@ def encode_sequence(
     """
     Encode the SAM SEQ field using cytosine modification probabilities.
 
-    Preserves original script's encoding style:
         A/G/T -> A
-        C in GpC context -> A
+        C in GpC context, if SMF -> A
         high-confidence C+m or C+h -> T
         uncertain C+m or C+h -> N
         otherwise -> C
